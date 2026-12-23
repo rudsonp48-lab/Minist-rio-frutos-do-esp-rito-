@@ -38,6 +38,7 @@ import { getCachedUserPhoto } from '../services/userService';
 import ChatMessageBubble from '../components/chat/ChatMessageBubble';
 import VoiceMessageRecorder from '../components/chat/VoiceMessageRecorder';
 import BibleVersePickerModal from '../components/chat/BibleVersePickerModal';
+import ChatStudyDrawer from '../components/chat/ChatStudyDrawer';
 import CallRoomModal from '../components/chat/CallRoomModal';
 import DirectCallModal from '../components/chat/DirectCallModal';
 import { CallSession, createDirectCall } from '../services/callService';
@@ -81,6 +82,7 @@ export default function Chat() {
   // Modals & Panels
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
   const [isBiblePickerOpen, setIsBiblePickerOpen] = useState(false);
+  const [isStudyDrawerOpen, setIsStudyDrawerOpen] = useState(false);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [showMobileList, setShowMobileList] = useState(!initialDmUser && !searchParams.get('channel'));
@@ -854,14 +856,14 @@ export default function Chat() {
                 <span className="hidden md:inline">Vídeo</span>
               </button>
 
-              {/* Bible Verse Shortcut */}
+              {/* Study & Conference Bible/Notes Drawer Button */}
               <button
-                onClick={() => setIsBiblePickerOpen(true)}
-                className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-amber-300 text-xs font-bold items-center gap-1 transition-colors hidden lg:flex shrink-0"
-                title="Inserir Versículo Bíblico"
+                onClick={() => setIsStudyDrawerOpen(true)}
+                className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1 transition-colors shrink-0"
+                title="Abrir Estudo (Bíblia, Anotações e Tópicos)"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>Palavra</span>
+                <span className="hidden sm:inline">Estudo</span>
               </button>
 
               {/* Exit / Close Chat back to Home */}
@@ -1150,6 +1152,23 @@ export default function Chat() {
         isOpen={isBiblePickerOpen}
         onClose={() => setIsBiblePickerOpen(false)}
         onSelectVerse={handleSelectVerse}
+      />
+
+      {/* Study & Conference Drawer (Bible Search + Notes + Topics) */}
+      <ChatStudyDrawer
+        isOpen={isStudyDrawerOpen}
+        onClose={() => setIsStudyDrawerOpen(false)}
+        contextKey={activeChannelId}
+        contextLabel={activeDmUser ? `Conversa com ${activeDmUser.name}` : `Canal #${currentChannelMeta?.name || 'Comunhão'}`}
+        onSendVerseToChat={handleSelectVerse}
+        onSendTextToChat={(text) => {
+          void sendChatMessage({
+            channelId: activeChannelId,
+            text,
+            isDirectMessage: !!activeDmUser,
+            participants: activeDmUser && currentUser ? [currentUser.uid, activeDmUser.uid] : undefined,
+          });
+        }}
       />
 
       {/* Direct 1-on-1 Instagram-Style Call Modal */}
