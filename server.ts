@@ -1172,14 +1172,21 @@ app.post("/api/notifications/send-push", async (req, res) => {
     senderUid,
     title = "Ecclesia - Frutos do Espírito",
     body = "Nova mensagem no aplicativo",
-    icon = "/icon.svg",
-    badge = "/icon.svg",
+    icon = "/church_logo.png",
+    badge = "/church_logo_transparent.png",
     url = "/chat",
     type = "general",
     callId,
     delaySeconds = 0,
     subscriptions: providedSubscriptions = []
   } = req.body || {};
+
+  const safeIcon = (typeof icon === "string" && !icon.startsWith("data:") && !icon.endsWith(".svg"))
+    ? icon
+    : "/church_logo.png";
+  const safeBadge = (typeof badge === "string" && !badge.startsWith("data:") && !badge.endsWith(".svg"))
+    ? badge
+    : "/church_logo_transparent.png";
 
   const executePush = async () => {
     const isDm = type === "chat_dm" && senderUid;
@@ -1193,8 +1200,8 @@ app.post("/api/notifications/send-push", async (req, res) => {
     const payload = JSON.stringify({
       title,
       body,
-      icon,
-      badge,
+      icon: safeIcon,
+      badge: safeBadge,
       url,
       type,
       callId,

@@ -229,6 +229,16 @@ async function resolveTargetSubscriptionsFromFirestore(recipientUid: string, sen
   return collected;
 }
 
+export async function checkUserHasPushSubscription(uid: string): Promise<boolean> {
+  if (!uid || uid === 'all') return true;
+  try {
+    const subs = await resolveTargetSubscriptionsFromFirestore(uid);
+    return subs.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Sends a push notification through our server's Web Push endpoint
  * This guarantees delivery to backgrounded apps and locked phone screens!
@@ -252,7 +262,11 @@ export async function sendPushNotificationToServer(params: {
       activeSenderUid
     );
 
-    await fetch('/api/notifications/send-push', {
+    const safeIcon = (params.icon && !params.icon.startsWith('data:') && !params.icon.endsWith('.svg'))
+      ? params.icon
+      : '/church_logo.png';
+
+    const res = await fetch('/api/notifications/send-push', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -260,8 +274,8 @@ export async function sendPushNotificationToServer(params: {
         senderUid: activeSenderUid,
         title: params.title,
         body: params.body,
-        icon: params.icon || '/icon.svg',
-        badge: '/icon.svg',
+        icon: safeIcon,
+        badge: '/church_logo_transparent.png',
         url: params.url || '/chat',
         type: params.type || 'general',
         callId: params.callId,
@@ -269,6 +283,12 @@ export async function sendPushNotificationToServer(params: {
         subscriptions: targetSubscriptions
       })
     });
+    if (res.ok) {
+      const result = await res.json().catch(() => null);
+      if (result && result.totalTargets === 0) {
+        console.debug('[Push] Destinatário ainda não ativou notificações no dispositivo:', params.recipientUid);
+      }
+    }
   } catch (e) {
     console.warn('[Push] Error sending push via backend:', e);
   }

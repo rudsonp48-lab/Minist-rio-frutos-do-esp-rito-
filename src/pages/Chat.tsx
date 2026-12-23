@@ -20,7 +20,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { auth } from '../lib/firebase';
-import { requestNotificationPermission } from '../services/notificationService';
+import { requestNotificationPermission, checkUserHasPushSubscription } from '../services/notificationService';
 import { 
   CHAT_CHANNELS, 
   ChatChannel, 
@@ -58,6 +58,21 @@ export default function Chat() {
   );
 
   const [activeDmUser, setActiveDmUser] = useState<ActiveUser | null>(null);
+  const [dmRecipientHasPush, setDmRecipientHasPush] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeDmUser?.uid) {
+      setDmRecipientHasPush(null);
+      return;
+    }
+    checkUserHasPushSubscription(activeDmUser.uid).then((has) => {
+      if (!cancelled) setDmRecipientHasPush(has);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDmUser?.uid]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -859,6 +874,30 @@ export default function Chat() {
               </Link>
             </div>
           </div>
+
+          {!hasNotificationPermission && (
+            <div className="px-3 py-2 bg-purple-950/60 border-b border-purple-500/30 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-purple-100 font-medium flex items-center gap-1.5 min-w-0">
+                <Bell className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                <span className="truncate">Ative as notificações para receber chamadas e mensagens com a tela bloqueada</span>
+              </span>
+              <button
+                onClick={handleEnableNotifications}
+                className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-bold shrink-0"
+              >
+                Ativar
+              </button>
+            </div>
+          )}
+
+          {activeDmUser && dmRecipientHasPush === false && (
+            <div className="px-3 py-1.5 bg-amber-500/10 border-b border-amber-500/20 text-[11px] text-amber-200 flex items-center gap-1.5">
+              <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">
+                {activeDmUser.name} ainda não ativou notificações em segundo plano no aparelho dele (verá ao abrir o app).
+              </span>
+            </div>
+          )}
 
           {/* ========================================================= */}
           {/* MESSAGES SCROLL CONTAINER                                 */}

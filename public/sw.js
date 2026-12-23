@@ -1,6 +1,6 @@
 // Service Worker for App Frutos do Espírito - Push Notifications, Background Calls & Offline Cache
-const CACHE_NAME = 'frutos-app-v3';
-const OFFLINE_SHELL = ['/', '/index.html', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'frutos-app-v4';
+const OFFLINE_SHELL = ['/', '/index.html', '/manifest.json', '/church_logo.png', '/church_logo_transparent.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -58,8 +58,8 @@ self.addEventListener('push', (event) => {
   let data = {
     title: 'Ecclesia - Frutos do Espírito',
     body: 'Você recebeu uma nova mensagem no aplicativo.',
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/church_logo.png',
+    badge: '/church_logo_transparent.png',
     url: '/chat',
     type: 'general',
     tag: 'push_' + Date.now()
@@ -74,13 +74,20 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const safeIcon = (data.icon && typeof data.icon === 'string' && !data.icon.startsWith('data:') && !data.icon.endsWith('.svg'))
+    ? data.icon
+    : '/church_logo.png';
+  const safeBadge = (data.badge && typeof data.badge === 'string' && !data.badge.startsWith('data:') && !data.badge.endsWith('.svg'))
+    ? data.badge
+    : '/church_logo_transparent.png';
+
   const isCall = data.type === 'call_incoming' || data.type === 'call_video' || data.type === 'call_audio';
   const isDm = data.type === 'chat_dm' && data.senderUid;
 
   const notificationOptions = {
     body: data.body,
-    icon: data.icon || '/icon.svg',
-    badge: data.badge || '/icon.svg',
+    icon: safeIcon,
+    badge: safeBadge,
     tag: data.tag || (isCall ? `call_${data.callId || Date.now()}` : isDm ? `dm_${data.senderUid}` : `msg_${Date.now()}`),
     renotify: true,
     requireInteraction: true, // Crucial for mobile lock screen visibility
@@ -150,5 +157,34 @@ self.addEventListener('notificationclick', (event) => {
         return self.clients.openWindow(targetUrl);
       }
     })
+  );
+});
+
+// Re-subscribe automatically if the browser rotates the push endpoint in background
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    fetch('/api/notifications/vapid-public-key')
+      .then((res) => res.json())
+      .then(({ publicKey }) => {
+        if (!publicKey) return null;
+        const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+        const base64 = (publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = atob(base64);
+        const appKey = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) appKey[i] = rawData.charCodeAt(i);
+        return self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appKey,
+        });
+      })
+      .then((newSub) => {
+        if (!newSub) return;
+        return fetch('/api/notifications/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: newSub.toJSON() }),
+        });
+      })
+      .catch(() => {})
   );
 });
