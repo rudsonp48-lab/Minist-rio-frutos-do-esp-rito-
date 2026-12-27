@@ -96,9 +96,7 @@ export default async function handler(req: any, res: any) {
     });
 
     const expressivePrompt =
-      `Leia o texto a seguir em português do Brasil com voz humana natural, fluida e expressiva, ` +
-      `com entonação vocal realista, dinâmica de leitura, respiração e pausas suaves na pontuação, ` +
-      `sem soar robótico ou apressado:\n\n${cleanText}`;
+      `Leia em português do Brasil, com voz natural e expressiva:\n\n${cleanText}`;
 
     const ttsModels = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
     for (const modelName of ttsModels) {
@@ -117,7 +115,7 @@ export default async function handler(req: any, res: any) {
             },
           }),
           new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error("Gemini TTS timeout")), 15000)
+            setTimeout(() => reject(new Error("Gemini TTS timeout")), 20000)
           ),
         ]);
 

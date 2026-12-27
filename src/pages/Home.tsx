@@ -33,6 +33,7 @@ export default function Home() {
   const [currentLiveIndex, setCurrentLiveIndex] = useState(0);
   const [isAppInstalled, setIsAppInstalled] = useState(false);
   const [isHomeBannerDismissed, setIsHomeBannerDismissed] = useState(false);
+  const [devotionalAudioState, setDevotionalAudioState] = useState<'idle' | 'preparing' | 'playing'>('idle');
   const { themeColor, churchName, logoUrl } = useTheme();
   const { scrollY } = useScroll();
   const y1 = useTransform(scrollY, [0, 500], [0, 150]);
@@ -116,6 +117,22 @@ export default function Home() {
 
   const currentBanner = activeBannersList[currentBannerIndex % activeBannersList.length] || defaultFallbackBanner;
   const currentDevotional = getDailyDevotional();
+
+  // Pre-generate the devotional narration in the background so tapping
+  // "Ouvir" starts speaking immediately instead of waiting on synthesis.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      devotionalAudio.prefetchText(
+        currentDevotional.title,
+        `${currentDevotional.verse}. ${currentDevotional.reference}. ${currentDevotional.text}`
+      );
+    }, 800);
+    devotionalAudio.onStateChange((playing) => {
+      if (!playing) setDevotionalAudioState('idle');
+    });
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="min-h-screen bg-transparent text-white font-sans w-full overflow-x-hidden pb-32">
@@ -519,18 +536,29 @@ export default function Home() {
 
                   <button
                     onClick={() => {
-                      if (devotionalAudio.isPlaying()) {
+                      if (devotionalAudioState !== 'idle' || devotionalAudio.isPlaying()) {
                         devotionalAudio.stop();
+                        setDevotionalAudioState('idle');
                       } else {
+                        setDevotionalAudioState('preparing');
                         void devotionalAudio.narrateText(
                           currentDevotional.title,
-                          `${currentDevotional.verse}. ${currentDevotional.reference}. ${currentDevotional.text}`
+                          `${currentDevotional.verse}. ${currentDevotional.reference}. ${currentDevotional.text}`,
+                          {
+                            onStart: () => setDevotionalAudioState('playing'),
+                            onFinish: () => setDevotionalAudioState('idle'),
+                          }
                         );
                       }
                     }}
                     className="px-4 py-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5 active:scale-95 transition-all"
                   >
-                    <Volume2 className="w-4 h-4" /> Ouvir
+                    <Volume2 className={`w-4 h-4 ${devotionalAudioState === 'preparing' ? 'animate-pulse' : ''}`} />
+                    {devotionalAudioState === 'preparing'
+                      ? 'Preparando…'
+                      : devotionalAudioState === 'playing'
+                        ? 'Parar'
+                        : 'Ouvir'}
                   </button>
 
                   <button 

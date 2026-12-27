@@ -299,8 +299,42 @@ export default function GlobalPlayer() {
       navigator.mediaSession.setActionHandler('pause', () => setPlaying(false));
       navigator.mediaSession.setActionHandler('nexttrack', playNext);
       navigator.mediaSession.setActionHandler('previoustrack', playPrevious);
+      try {
+        navigator.mediaSession.setActionHandler('stop', () => setPlaying(false));
+      } catch {}
     }
   }, [selectedVideo, playNext, playPrevious, setPlaying]);
+
+  // Background playback: keep the media session state in sync and, when the
+  // screen turns off or the app goes to the background, ask the player to
+  // keep playing instead of accepting the OS/browser pause.
+  useEffect(() => {
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+      } catch {}
+    }
+  }, [playing]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const keepPlaying = () => {
+      try {
+        playerRef.current?.playVideo?.();
+      } catch {}
+    };
+    const onVisibilityChange = () => {
+      // Screen off / app minimized / tab hidden: nudge playback to continue.
+      keepPlaying();
+      window.setTimeout(keepPlaying, 800);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', keepPlaying);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', keepPlaying);
+    };
+  }, [playing, playerRef]);
 
   // Wire WebRadio <audio> element once per radio selection without re-running on every render
   useEffect(() => {
@@ -316,7 +350,14 @@ export default function GlobalPlayer() {
     };
 
     const handlePlay = () => setPlaying(true);
-    const handlePause = () => setPlaying(false);
+    const handlePause = () => {
+      if (document.hidden) {
+        // Screen turned off: try to keep the radio playing in background.
+        audioEl.play().catch(() => {});
+        return;
+      }
+      setPlaying(false);
+    };
     audioEl.addEventListener('play', handlePlay);
     audioEl.addEventListener('pause', handlePause);
 
@@ -389,7 +430,15 @@ export default function GlobalPlayer() {
               if (e.data === YouTube.PlayerState.PLAYING) {
                 if (!playing) setPlaying(true);
               } else if (e.data === YouTube.PlayerState.PAUSED) {
-                if (playing) setPlaying(false);
+                if (playing && document.hidden) {
+                  // Paused by the OS when the screen turned off: resume so
+                  // the music keeps playing in the background.
+                  window.setTimeout(() => {
+                    try { playerRef.current?.playVideo?.(); } catch {}
+                  }, 600);
+                } else if (playing) {
+                  setPlaying(false);
+                }
               } else if (e.data === YouTube.PlayerState.ENDED) {
                 playNext();
               }
@@ -403,6 +452,8 @@ export default function GlobalPlayer() {
             ref={radioAudioRef}
             src={(selectedVideo as any).src || 'https://stream.zeno.fm/8x934z3m8mzuv'}
             autoPlay={true}
+            preload="auto"
+            playsInline
           />
         )}
       </div>

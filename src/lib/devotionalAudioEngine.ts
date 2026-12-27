@@ -55,6 +55,7 @@ class DevotionalAudioEngine {
   private currentAudioElement: HTMLAudioElement | null = null;
   private onVerseChangeCallback: ((verseNum: number) => void) | null = null;
   private onStateChangeCallback: ((isPlaying: boolean) => void) | null = null;
+  private neuralAudioCache = new Map<string, Promise<string | null>>();
 
   // Settings
   public voiceArchetype: VoiceArchetype = 'maduro';
@@ -269,29 +270,85 @@ class DevotionalAudioEngine {
     return ptVoices[0];
   }
 
-  // Request high-fidelity AI Neural Speech (Gemini TTS with J.A.R.V.I.S Orus voice) from server
-  private async fetchNeuralSpeech(text: string, voiceArchetype: VoiceArchetype): Promise<string | null> {
-    try {
-      const geminiVoice = VOICE_PROFILES[voiceArchetype]?.geminiVoice || 'Orus';
-      const res = await fetch('/api/ai/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text,
-          voice: geminiVoice
-        })
-      });
+  // Request high-fidelity AI Neural Speech (Gemini TTS with J.A.R.V.I.S Orus voice) from server.
+  // Results are cached per text+voice so prefetching makes the click feel instant.
+  private fetchNeuralSpeech(text: string, voiceArchetype: VoiceArchetype): Promise<string | null> {
+    const geminiVoice = VOICE_PROFILES[voiceArchetype]?.geminiVoice || 'Orus';
+    const cacheKey = `${geminiVoice}:${text}`;
+    const cached = this.neuralAudioCache.get(cacheKey);
+    if (cached) return cached;
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.audioUrl && !data.fallback) {
-          return data.audioUrl;
+    const request = (async (): Promise<string | null> => {
+      try {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 20000);
+        const res = await fetch('/api/ai/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, voice: geminiVoice }),
+          signal: controller.signal,
+        });
+        window.clearTimeout(timeout);
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data.audioUrl && !data.fallback) {
+            return data.audioUrl;
+          }
         }
+      } catch (err) {
+        console.warn('[DevotionalAudio] Server TTS unavailable, switching to local speech synthesis:', err);
       }
-    } catch (err) {
-      console.warn('[DevotionalAudio] Server TTS unavailable, switching to local speech synthesis:', err);
+      // Do not keep failures cached; a later click may retry.
+      this.neuralAudioCache.delete(cacheKey);
+      return null;
+    })();
+
+    this.neuralAudioCache.set(cacheKey, request);
+    return request;
+  }
+
+  private normalizeNarrationText(title: string, body: string): string {
+    return (title ? `${title}. ${body}` : body)
+      .replace(/#+\s/g, '')
+      .replace(/[*_`]/g, '')
+      .replace(/\[(.*?)\]\(.*?\)/g, '$1')
+      .trim()
+      .slice(0, 4000);
+  }
+
+  // Split into sentence chunks: a short first chunk so speech can start sooner,
+  // then larger chunks that are prefetched while the previous one plays.
+  private splitNarrationChunks(text: string): string[] {
+    const sentences = text.match(/[^.!?…]+[.!?…]+["')\]]*\s*|[^.!?…]+$/g) || [text];
+    const chunks: string[] = [];
+    let current = '';
+    for (const sentence of sentences) {
+      const limit = chunks.length === 0 ? 220 : 450;
+      if (current && current.length + sentence.length > limit) {
+        chunks.push(current.trim());
+        current = sentence;
+      } else {
+        current += sentence;
+      }
+      while (current.length > limit) {
+        const cut = current.lastIndexOf(' ', limit);
+        const at = cut > 80 ? cut : limit;
+        chunks.push(current.slice(0, at).trim());
+        current = current.slice(at);
+      }
     }
-    return null;
+    if (current.trim()) chunks.push(current.trim());
+    return chunks.filter(Boolean);
+  }
+
+  // Warm the neural-voice cache in the background (e.g. when the devotional
+  // card appears) so tapping "Ouvir" starts speaking right away.
+  public prefetchText(title: string, body: string) {
+    const chunks = this.splitNarrationChunks(this.normalizeNarrationText(title, body));
+    chunks.slice(0, 2).forEach((chunk) => {
+      void this.fetchNeuralSpeech(chunk, this.voiceArchetype);
+    });
   }
 
   // Narrate verse list with fluid Gemini Neural TTS, prefetching & synchronized highlighting
@@ -312,6 +369,11 @@ class DevotionalAudioEngine {
 
     const sessionId = ++this.playbackSessionId;
     this.isSpeechPlaying = true;
+    this.setupMediaSession(
+      verses[0]?.book_name
+        ? `${verses[0].book_name} ${verses[0].chapter || ''}`.trim()
+        : 'Leitura Bíblica'
+    );
     this.onVerseChangeCallback = options?.onVerseChange || null;
     this.notifyState(true);
 
@@ -418,6 +480,8 @@ class DevotionalAudioEngine {
       if (neuralAudioUrl) {
         try {
           const audio = new Audio(neuralAudioUrl);
+          audio.preload = 'auto';
+          (audio as any).playsInline = true;
           audio.volume = this.voiceVolume;
           this.currentAudioElement = audio;
 
@@ -461,11 +525,15 @@ class DevotionalAudioEngine {
     void speakChunkAt(0);
   }
 
-  // Narrate any text (sermon, devotional, prayer, exegesis, chat) with rich expressive voice
+  // Narrate any text (sermon, devotional, prayer, exegesis, chat) with rich expressive voice.
+  // The text is spoken in chunks: the first chunk is short and the next ones are
+  // prefetched during playback, so the voice starts in seconds instead of waiting
+  // for the whole text to be synthesized. If the neural voice takes too long to
+  // produce the first chunk, browser speech starts immediately instead.
   public async narrateText(
     title: string,
     body: string,
-    options?: { onFinish?: () => void; includeBackgroundMusic?: boolean }
+    options?: { onFinish?: () => void; onStart?: () => void; includeBackgroundMusic?: boolean }
   ) {
     this.stop();
 
@@ -476,82 +544,159 @@ class DevotionalAudioEngine {
     const sessionId = ++this.playbackSessionId;
     this.isSpeechPlaying = true;
     this.notifyState(true);
+    this.setupMediaSession(title || 'Devocional Diário');
 
-    // Keep natural punctuation for Gemini Neural TTS so prosody & intonation stay fluid
-    const naturalContent = (title ? `${title}. ${body}` : body)
-      .replace(/#+\s/g, '')
-      .replace(/[*_`]/g, '')
-      .replace(/\[(.*?)\]\(.*?\)/g, '$1')
-      .trim();
-
-    // 1. Try High-Quality Neural AI Voice first
-    const neuralAudioUrl = await this.fetchNeuralSpeech(naturalContent.slice(0, 1600), this.voiceArchetype);
-    if (!this.isSpeechPlaying || this.playbackSessionId !== sessionId) return;
-
-    if (neuralAudioUrl) {
-      try {
-        const audio = new Audio(neuralAudioUrl);
-        audio.volume = this.voiceVolume;
-        this.currentAudioElement = audio;
-
-        audio.onended = () => {
-          if (this.playbackSessionId !== sessionId) return;
-          this.stop();
-          if (options?.onFinish) options.onFinish();
-        };
-
-        audio.onerror = () => {
-          if (this.playbackSessionId !== sessionId) return;
-          const humanizedText = this.humanizeTextForSpeech(naturalContent);
-          this.fallbackToSpeechSynthesis(humanizedText, options);
-        };
-
-        await audio.play();
-        return;
-      } catch (err) {
-        console.warn('[DevotionalAudio] HTML5 Audio play error, falling back to Web Speech:', err);
-      }
-    }
-
-    // 2. Fallback to calibrated humanized Speech Synthesis
-    const humanizedText = this.humanizeTextForSpeech(naturalContent);
-    this.fallbackToSpeechSynthesis(humanizedText, options);
-  }
-
-  private fallbackToSpeechSynthesis(
-    humanizedText: string,
-    options?: { onFinish?: () => void }
-  ) {
-    if (!('speechSynthesis' in window)) {
+    const naturalContent = this.normalizeNarrationText(title, body);
+    const chunks = this.splitNarrationChunks(naturalContent);
+    if (chunks.length === 0) {
       this.stop();
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(humanizedText);
-    utterance.lang = 'pt-BR';
+    const getChunkAudio = (idx: number): Promise<string | null> =>
+      idx < chunks.length
+        ? this.fetchNeuralSpeech(chunks[idx], this.voiceArchetype)
+        : Promise.resolve(null);
 
-    const profile = VOICE_PROFILES[this.voiceArchetype] || VOICE_PROFILES.maduro;
-    utterance.rate = profile.rate;
-    utterance.pitch = profile.pitch;
-    utterance.volume = this.voiceVolume;
+    // Start generating the first two chunks right away.
+    void getChunkAudio(0);
+    void getChunkAudio(1);
 
-    const voice = this.getBestVoice();
-    if (voice) utterance.voice = voice;
-
-    utterance.onend = () => {
-      this.stop();
-      if (options?.onFinish) options.onFinish();
+    let started = false;
+    const markStarted = () => {
+      if (!started) {
+        started = true;
+        options?.onStart?.();
+      }
     };
 
-    utterance.onerror = () => {
+    const finish = () => {
+      if (this.playbackSessionId !== sessionId) return;
       this.stop();
+      options?.onFinish?.();
     };
 
-    this.currentUtterance = utterance;
-    window.speechSynthesis.speak(utterance);
+    const speakBrowserChunk = (idx: number) => {
+      if (!this.isSpeechPlaying || this.playbackSessionId !== sessionId) return;
+      if (idx >= chunks.length) {
+        finish();
+        return;
+      }
+      if (!('speechSynthesis' in window)) {
+        finish();
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(this.humanizeTextForSpeech(chunks[idx]));
+      utterance.lang = 'pt-BR';
+      const profile = VOICE_PROFILES[this.voiceArchetype] || VOICE_PROFILES.maduro;
+      utterance.rate = profile.rate;
+      utterance.pitch = profile.pitch;
+      utterance.volume = this.voiceVolume;
+      const voice = this.getBestVoice();
+      if (voice) utterance.voice = voice;
+      utterance.onstart = markStarted;
+      utterance.onend = () => speakBrowserChunk(idx + 1);
+      utterance.onerror = () => speakBrowserChunk(idx + 1);
+      this.currentUtterance = utterance;
+      window.speechSynthesis.speak(utterance);
+      // Some browsers never fire onstart; the voice is queued either way.
+      window.setTimeout(markStarted, 600);
+    };
+
+    const speakNeuralChunk = async (idx: number): Promise<void> => {
+      if (!this.isSpeechPlaying || this.playbackSessionId !== sessionId) return;
+      if (idx >= chunks.length) {
+        finish();
+        return;
+      }
+      // Prefetch the following chunk while this one is generated/played.
+      void getChunkAudio(idx + 1);
+
+      const audioUrl = await getChunkAudio(idx);
+      if (!this.isSpeechPlaying || this.playbackSessionId !== sessionId) return;
+
+      if (!audioUrl) {
+        speakBrowserChunk(idx);
+        return;
+      }
+
+      try {
+        const audio = new Audio(audioUrl);
+        audio.preload = 'auto';
+        (audio as any).playsInline = true;
+        audio.volume = this.voiceVolume;
+        this.currentAudioElement = audio;
+        audio.onplaying = markStarted;
+        audio.onended = () => {
+          if (this.playbackSessionId !== sessionId) return;
+          this.currentAudioElement = null;
+          void speakNeuralChunk(idx + 1);
+        };
+        audio.onerror = () => {
+          if (this.playbackSessionId !== sessionId) return;
+          this.currentAudioElement = null;
+          speakBrowserChunk(idx);
+        };
+        await audio.play();
+        markStarted();
+      } catch (err) {
+        console.warn('[DevotionalAudio] HTML5 Audio play error, falling back to Web Speech:', err);
+        this.currentAudioElement = null;
+        if (this.isSpeechPlaying && this.playbackSessionId === sessionId) {
+          speakBrowserChunk(idx);
+        }
+      }
+    };
+
+    // Grace period: if the neural voice has not produced the first chunk
+    // quickly (and it was not prefetched), start browser speech immediately
+    // rather than leaving the user waiting in silence.
+    const firstChunk = getChunkAudio(0);
+    const grace = new Promise<'timeout'>((resolve) =>
+      window.setTimeout(() => resolve('timeout'), 3500)
+    );
+    const first = await Promise.race([firstChunk, grace]);
+    if (!this.isSpeechPlaying || this.playbackSessionId !== sessionId) return;
+
+    if (first === 'timeout') {
+      speakBrowserChunk(0);
+      return;
+    }
+
+    void speakNeuralChunk(0);
+  }
+
+  // Register lock-screen / background playback controls so the narration
+  // keeps playing when the phone or computer screen turns off, and can be
+  // paused/resumed from the system media controls.
+  private setupMediaSession(title: string) {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title || 'Devocional Diário',
+        artist: 'Ministério Frutos do Espírito',
+        album: 'Devocional e Palavra',
+        artwork: [
+          { src: '/church_logo.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon.svg', sizes: '512x512', type: 'image/svg+xml' },
+        ],
+      });
+      navigator.mediaSession.setActionHandler('play', () => this.resume());
+      navigator.mediaSession.setActionHandler('pause', () => this.pause());
+      navigator.mediaSession.setActionHandler('stop', () => this.stop());
+      navigator.mediaSession.playbackState = 'playing';
+    } catch {}
+  }
+
+  private setMediaPlaybackState(state: 'playing' | 'paused' | 'none') {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = state;
+    } catch {}
   }
 
   public pause() {
+    this.setMediaPlaybackState('paused');
     if (this.currentAudioElement) {
       this.currentAudioElement.pause();
     }
@@ -561,8 +706,9 @@ class DevotionalAudioEngine {
   }
 
   public resume() {
+    this.setMediaPlaybackState('playing');
     if (this.currentAudioElement) {
-      this.currentAudioElement.play();
+      void this.currentAudioElement.play().catch(() => {});
     }
     if ('speechSynthesis' in window) {
       window.speechSynthesis.resume();
@@ -570,6 +716,7 @@ class DevotionalAudioEngine {
   }
 
   public stop() {
+    this.setMediaPlaybackState('none');
     this.playbackSessionId++;
     this.isSpeechPlaying = false;
     if (this.currentAudioElement) {
