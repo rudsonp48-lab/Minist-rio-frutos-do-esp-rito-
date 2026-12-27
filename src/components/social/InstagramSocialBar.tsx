@@ -2,30 +2,30 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { useTheme } from '../../lib/ThemeContext';
 
-export type SocialTabType = 'feed' | 'reels' | 'direct' | 'explore';
+export type SocialTabType = 'feed' | 'reels' | 'chat' | 'explore';
 
 interface InstagramSocialBarProps {
   activeTab: SocialTabType;
   onTabChange: (tab: SocialTabType) => void;
-  unreadDirectsCount?: number;
+  unreadChatCount?: number;
 }
 
 export default function InstagramSocialBar({
   activeTab,
   onTabChange,
-  unreadDirectsCount = 0
+  unreadChatCount = 0
 }: InstagramSocialBarProps) {
   const { themeColor } = useTheme();
 
   return (
     <div className="w-full bg-[#0A0A0C]/90 backdrop-blur-xl border-b border-white/10 sticky top-0 z-30 transition-all duration-300">
-      <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-around">
+      <div className="max-w-xl mx-auto px-4 h-16 flex items-center justify-around">
         {/* 1. Home / Feed Icon */}
         <button
           id="social-tab-feed"
           onClick={() => onTabChange('feed')}
           aria-label="Feed Principal"
-          className="relative flex items-center justify-center p-2.5 rounded-full transition-all duration-200 active:scale-90 group"
+          className="relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-2xl transition-all duration-200 active:scale-90 group"
         >
           <svg 
             viewBox="0 0 24 24" 
@@ -50,6 +50,7 @@ export default function InstagramSocialBar({
               transition={{ type: "spring", stiffness: 380, damping: 30 }}
             />
           )}
+                  <span className={`text-[10px] leading-none font-bold ${activeTab === 'feed' ? 'text-white' : 'text-white/50'}`}>Feed</span>
         </button>
 
         {/* 2. Reels Icon (Exact Instagram Reels Icon with Rounded Square and Play triangle) */}
@@ -57,7 +58,7 @@ export default function InstagramSocialBar({
           id="social-tab-reels"
           onClick={() => onTabChange('reels')}
           aria-label="Reels de Vídeo"
-          className="relative flex items-center justify-center p-2.5 rounded-full transition-all duration-200 active:scale-90 group"
+          className="relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-2xl transition-all duration-200 active:scale-90 group"
         >
           <div className={`relative transition-all duration-200 ${
             activeTab === 'reels' ? 'scale-110' : 'group-hover:scale-105'
@@ -89,25 +90,26 @@ export default function InstagramSocialBar({
               transition={{ type: "spring", stiffness: 380, damping: 30 }}
             />
           )}
+                  <span className={`text-[10px] leading-none font-bold ${activeTab === 'reels' ? 'text-white' : 'text-white/50'}`}>Reels</span>
         </button>
 
-        {/* 3. Direct Messages Icon (Instagram Direct Paperplane) */}
+        {/* 3. Chat Icon (conversas dentro da rede social) */}
         <button
-          id="social-tab-direct"
-          onClick={() => onTabChange('direct')}
-          aria-label="Mensagens Diretas / Chat"
-          className="relative flex items-center justify-center p-2.5 rounded-full transition-all duration-200 active:scale-90 group"
+          id="social-tab-chat"
+          onClick={() => onTabChange('chat')}
+          aria-label="Chat da Comunidade"
+          className="relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-2xl transition-all duration-200 active:scale-90 group"
         >
           <svg 
             viewBox="0 0 24 24" 
             className={`w-6 h-6 transition-all duration-200 ${
-              activeTab === 'direct' 
+              activeTab === 'chat' 
                 ? 'text-white scale-110' 
                 : 'text-white/50 group-hover:text-white/80'
             }`}
-            fill={activeTab === 'direct' ? 'currentColor' : 'none'}
+            fill={activeTab === 'chat' ? 'currentColor' : 'none'}
             stroke="currentColor"
-            strokeWidth={activeTab === 'direct' ? '0' : '2'}
+            strokeWidth={activeTab === 'chat' ? '0' : '2'}
             strokeLinecap="round"
             strokeLinejoin="round"
           >
@@ -115,19 +117,20 @@ export default function InstagramSocialBar({
             <path d="M22 2L15 22L11 13L2 9L22 2Z" />
           </svg>
 
-          {unreadDirectsCount > 0 && (
+          {unreadChatCount > 0 && (
             <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center shadow-lg animate-pulse">
-              {unreadDirectsCount > 9 ? '9+' : unreadDirectsCount}
+              {unreadChatCount > 9 ? '9+' : unreadChatCount}
             </span>
           )}
 
-          {activeTab === 'direct' && (
+          {activeTab === 'chat' && (
             <motion.div
               layoutId="social-nav-active-pill"
               className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"
               transition={{ type: "spring", stiffness: 380, damping: 30 }}
             />
           )}
+                  <span className={`text-[10px] leading-none font-bold ${activeTab === 'chat' ? 'text-white' : 'text-white/50'}`}>Chat</span>
         </button>
 
         {/* 4. Search / Explore Icon (Instagram Search / Lupa) */}
@@ -135,7 +138,7 @@ export default function InstagramSocialBar({
           id="social-tab-explore"
           onClick={() => onTabChange('explore')}
           aria-label="Explorar e Pesquisar"
-          className="relative flex items-center justify-center p-2.5 rounded-full transition-all duration-200 active:scale-90 group"
+          className="relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-2xl transition-all duration-200 active:scale-90 group"
         >
           <svg 
             viewBox="0 0 24 24" 
@@ -161,6 +164,7 @@ export default function InstagramSocialBar({
               transition={{ type: "spring", stiffness: 380, damping: 30 }}
             />
           )}
+                  <span className={`text-[10px] leading-none font-bold ${activeTab === 'explore' ? 'text-white' : 'text-white/50'}`}>Explorar</span>
         </button>
       </div>
     </div>

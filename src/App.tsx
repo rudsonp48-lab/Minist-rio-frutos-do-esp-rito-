@@ -17,7 +17,6 @@ const Admin = lazy(() => import('./pages/Admin'));
 const Login = lazy(() => import('./pages/Login'));
 const Notes = lazy(() => import('./pages/Notes'));
 const Prayers = lazy(() => import('./pages/Prayers'));
-const Chat = lazy(() => import('./pages/Chat'));
 const Podcast = lazy(() => import('./pages/Podcast'));
 const Volunteer = lazy(() => import('./pages/Volunteer'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
@@ -52,6 +51,14 @@ import InstallAppModal from './components/InstallAppModal';
 import { CallSession, subscribeToIncomingCalls } from './services/callService';
 import { subscribeToPushService } from './services/notificationService';
 import { triggerCallNotification } from './services/notificationService';
+
+// O chat agora vive dentro da rede social; links antigos de /chat caem na aba Chat do Social.
+function LegacyChatRedirect() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  params.set('tab', 'chat');
+  return <Navigate to={`/social?${params.toString()}`} replace />;
+}
 
 export default function App() {
   const [user, setUser] = useState<User | null>(() => auth.currentUser);
@@ -246,8 +253,9 @@ function AppContent({ user, isAdmin }: { user: User | null, isAdmin: boolean }) 
             <Route path="/events" element={<PageWrapper><Events /></PageWrapper>} />
             <Route path="/gallery" element={<PageWrapper><Gallery /></PageWrapper>} />
             <Route path="/notes" element={<PageWrapper><Notes /></PageWrapper>} />
+            <Route path="/social" element={<PageWrapper><Prayers /></PageWrapper>} />
             <Route path="/prayers" element={<PageWrapper><Prayers /></PageWrapper>} />
-            <Route path="/chat" element={<PageWrapper><Chat /></PageWrapper>} />
+            <Route path="/chat" element={<LegacyChatRedirect />} />
             <Route path="/podcast" element={<PageWrapper><Podcast /></PageWrapper>} />
             <Route path="/webradio" element={<PageWrapper><WebRadio /></PageWrapper>} />
             <Route path="/give" element={<PageWrapper><Give /></PageWrapper>} />

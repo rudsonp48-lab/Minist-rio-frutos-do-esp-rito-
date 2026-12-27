@@ -14,7 +14,7 @@ interface SearchEntry {
 
 const STATIC_ENTRIES: SearchEntry[] = [
   { title: 'Bíblia Sagrada', subtitle: 'Leitura completa de Gênesis a Apocalipse', category: 'Bíblia', to: '/bible', icon: BookOpen },
-  { title: 'Chat da Comunidade', subtitle: 'Mensagens e chamadas com os irmãos', category: 'Comunidade', to: '/chat', icon: MessageSquare },
+  { title: 'Chat da Comunidade', subtitle: 'Mensagens e chamadas com os irmãos', category: 'Comunidade', to: '/social?tab=chat', icon: MessageSquare },
   { title: 'Louvores & Mídia', subtitle: 'Músicas, cultos e pregações', category: 'Mídia', to: '/media', icon: Headphones },
   { title: 'Agenda & Eventos', subtitle: 'Cultos, retiros e programação da igreja', category: 'Agenda', to: '/events', icon: Calendar },
   { title: 'Validar Certificado', subtitle: 'Verificar autenticidade por código MFE', category: 'Cursos', to: '/validar-certificado', icon: GraduationCap },

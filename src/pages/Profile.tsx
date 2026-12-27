@@ -546,7 +546,7 @@ export default function Profile({ user }: ProfileProps) {
         </Link>
 
         <Link 
-          to="/chat"
+          to="/social?tab=chat"
           className="flex items-center justify-between p-5 hover:bg-white/5 transition-colors border-b border-white/5"
         >
           <div className="flex items-center gap-3.5">

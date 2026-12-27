@@ -287,7 +287,7 @@ export default function ActiveUsersWidget() {
                     <button
                       onClick={() => {
                         setSelectedUser(null);
-                        navigate(`/chat?dm=${selectedUser.uid}`);
+                        navigate(`/social?tab=chat&dm=${selectedUser.uid}`);
                       }}
                       className="w-full h-12 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 hover:opacity-95 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-purple-950/40 active:scale-95 transition-all"
                     >

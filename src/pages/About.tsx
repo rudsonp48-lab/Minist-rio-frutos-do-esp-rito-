@@ -71,7 +71,7 @@ export default function About() {
               Encontrar Célula
             </Link>
             <Link
-              to="/chat"
+              to="/social?tab=chat"
               className="px-3.5 py-2 rounded-xl bg-white/10 text-white text-xs font-bold inline-flex items-center gap-1.5"
             >
               <MessageSquare className="w-3.5 h-3.5" />

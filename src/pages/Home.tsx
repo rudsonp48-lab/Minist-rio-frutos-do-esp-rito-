@@ -406,7 +406,7 @@ export default function Home() {
             {[
               { to: '/bible', icon: BookOpen, label: 'Bíblia', color: 'from-purple-600/30 to-indigo-600/30 border-purple-400/25 text-purple-300' },
               { to: '/media?live=1', icon: Radio, label: 'Ao Vivo', color: 'from-rose-600/30 to-orange-600/30 border-rose-400/25 text-rose-300' },
-              { to: '/prayers', icon: HandHeart, label: 'Oração', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-400/25 text-emerald-300' },
+              { to: '/social', icon: Camera, label: 'Social', color: 'from-rose-600/30 to-purple-600/30 border-rose-400/25 text-rose-300' },
               { to: '/give', icon: Heart, label: 'Ofertar', color: 'from-amber-500/30 to-yellow-600/30 border-amber-400/25 text-amber-300' },
               { to: '/cells', icon: User, label: 'Células', color: 'from-blue-600/30 to-cyan-600/30 border-blue-400/25 text-blue-300' },
               { to: '/courses', icon: GraduationCap, label: 'Cursos', color: 'from-violet-600/30 to-purple-600/30 border-violet-400/25 text-violet-300' },

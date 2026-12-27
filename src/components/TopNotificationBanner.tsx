@@ -94,7 +94,7 @@ export default function TopNotificationBanner() {
         const isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
         const isCurrentlyInThisChatAndVisible = 
           isAppVisible &&
-          currLoc.pathname === '/chat' && 
+          (currLoc.pathname === '/chat' || (currLoc.pathname === '/social' && searchParams.get('tab') === 'chat')) && 
           ((currentDm && incoming.senderUid === currentDm) || 
            (currentChannel && incoming.channelId === currentChannel));
 
@@ -180,10 +180,10 @@ export default function TopNotificationBanner() {
 
     const actionUrl = activeNotification.actionUrl || 
       (activeNotification.isDirect 
-        ? `/chat?dm=${activeNotification.senderUid}` 
+        ? `/social?tab=chat&dm=${activeNotification.senderUid}` 
         : activeNotification.channelId 
-          ? `/chat?channel=${activeNotification.channelId}` 
-          : '/chat');
+          ? `/social?tab=chat&channel=${activeNotification.channelId}` 
+          : '/social?tab=chat');
 
     closeBanner();
     navigate(actionUrl);

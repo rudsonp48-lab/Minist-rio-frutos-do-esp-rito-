@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, BookOpen, Play, MessageSquare, User } from 'lucide-react';
+import { Home, BookOpen, Play, User, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '../../lib/utils';
 import { useTheme } from '../../lib/ThemeContext';
@@ -30,8 +30,8 @@ export default function BottomNav() {
   const navItems = [
     { path: '/', icon: Home, label: 'Início' },
     { path: '/bible', icon: BookOpen, label: 'Bíblia' },
+    { path: '/social', icon: Users, label: 'Social', aliases: ['/prayers', '/chat'], badge: unreadChatCount },
     { path: '/media', icon: Play, label: 'Mídia' },
-    { path: '/chat', icon: MessageSquare, label: 'Chat', badge: unreadChatCount },
     { path: '/profile', icon: User, label: 'Membro' },
   ];
 
@@ -40,7 +40,7 @@ export default function BottomNav() {
       <div className="pointer-events-auto bg-[#16161D]/95 backdrop-blur-2xl border border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.65)] rounded-3xl w-full max-w-[430px] px-2 py-1.5">
         <div className="relative grid grid-cols-5 gap-1 items-center">
           {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = location.pathname === item.path || item.aliases?.includes(location.pathname);
             const Icon = item.icon;
 
             return (

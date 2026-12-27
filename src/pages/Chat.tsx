@@ -44,7 +44,7 @@ import DirectCallModal from '../components/chat/DirectCallModal';
 import { CallSession, createDirectCall } from '../services/callService';
 import { useTheme } from '../lib/ThemeContext';
 
-export default function Chat() {
+export default function Chat({ embedded = false }: { embedded?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { themeColor } = useTheme();
 
@@ -176,7 +176,13 @@ export default function Chat() {
   const handleSelectChannel = (channel: ChatChannel) => {
     setActiveChannelId(channel.id);
     setActiveDmUser(null);
-    setSearchParams({ channel: channel.id });
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('dm');
+      next.delete('user');
+      next.set('channel', channel.id);
+      return next;
+    });
     setShowMobileList(false);
   };
 
@@ -185,7 +191,13 @@ export default function Chat() {
     const dmId = getDirectMessageChannelId(currentUser.uid, targetUser.uid);
     setActiveChannelId(dmId);
     setActiveDmUser(targetUser);
-    setSearchParams({ dm: targetUser.uid });
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('channel');
+      next.delete('user');
+      next.set('dm', targetUser.uid);
+      return next;
+    });
     setShowMobileList(false);
     setShowMembersModal(false);
     markConversationAsRead(dmId, currentUser.uid);
@@ -194,7 +206,13 @@ export default function Chat() {
   const handleBackToContacts = () => {
     setShowMobileList(true);
     setActiveDmUser(null);
-    setSearchParams({});
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('channel');
+      next.delete('dm');
+      next.delete('user');
+      return next;
+    });
   };
 
   const formatRelativeChatTime = (isoString?: string) => {
@@ -318,7 +336,7 @@ export default function Chat() {
   const otherMembers = activeUsers.filter(u => u.uid !== currentUser?.uid);
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-0 sm:px-4 py-0 sm:py-4 h-[100dvh] lg:h-[calc(100vh-60px)] flex flex-col overflow-hidden min-w-0">
+    <div className={`w-full max-w-7xl mx-auto px-0 sm:px-4 flex flex-col overflow-hidden min-w-0 ${embedded ? 'py-0 h-[calc(100dvh-178px)] min-h-[520px] lg:h-[calc(100vh-150px)]' : 'py-0 sm:py-4 h-[100dvh] lg:h-[calc(100vh-60px)]'}`}>
       {/* Container Box */}
       <div className="flex-1 bg-[#0E0E12] border-0 sm:border sm:border-white/10 rounded-none sm:rounded-[32px] shadow-2xl overflow-hidden flex relative min-w-0 w-full">
         
@@ -357,14 +375,16 @@ export default function Chat() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Link
-                to="/"
-                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 hover:text-white transition-colors flex items-center gap-1 text-xs font-bold border border-white/10"
-                title="Voltar ao Início do App"
-              >
-                <ArrowLeft className="w-4 h-4 text-purple-400" />
-                <span className="text-xs">Início</span>
-              </Link>
+              {!embedded && (
+                <Link
+                  to="/"
+                  className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 hover:text-white transition-colors flex items-center gap-1 text-xs font-bold border border-white/10"
+                  title="Voltar ao Início do App"
+                >
+                  <ArrowLeft className="w-4 h-4 text-purple-400" />
+                  <span className="text-xs">Início</span>
+                </Link>
+              )}
               <button
                 onClick={() => setShowMembersModal(true)}
                 className="p-2 rounded-xl bg-[var(--theme-color)]/20 hover:bg-[var(--theme-color)]/30 text-white transition-colors flex items-center gap-1 text-xs font-bold border border-[var(--theme-color)]/30"

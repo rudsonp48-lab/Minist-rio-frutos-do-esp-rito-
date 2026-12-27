@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { 
   Heart, 
   Send, 
@@ -56,7 +57,6 @@ import ReelsViewer from '../components/social/ReelsViewer';
 import CreateReelModal from '../components/social/CreateReelModal';
 import InstagramPostCard from '../components/social/InstagramPostCard';
 import ExploreGrid from '../components/social/ExploreGrid';
-import DirectMessagesView from '../components/social/DirectMessagesView';
 import CreatePrayerPostModal from '../components/CreatePrayerPostModal';
 import ActiveUsersWidget from '../components/ActiveUsersWidget';
 import { INITIAL_COMMUNITY_PRAYERS } from '../lib/communityPrayersData';
@@ -80,6 +80,8 @@ const FEED_CATEGORIES = [
   { id: 'espiritual', label: 'Vida Espiritual', emoji: '🕊️' },
   { id: 'agradecimento', label: 'Testemunhos', emoji: '🎉' },
 ];
+
+const CommunityChat = React.lazy(() => import('./Chat'));
 
 const GOSPEL_NEWS_HIGHLIGHTS = [
   {
@@ -106,8 +108,26 @@ const GOSPEL_NEWS_HIGHLIGHTS = [
 ];
 
 export default function Prayers() {
-  // Social Navigation Tab: 'feed' | 'reels' | 'direct' | 'explore'
-  const [socialTab, setSocialTab] = useState<SocialTabType>('feed');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const normalizedTabParam = tabParam === 'direct' ? 'chat' : tabParam;
+  const initialTab: SocialTabType = ['feed', 'reels', 'chat', 'explore'].includes(normalizedTabParam || '')
+    ? (normalizedTabParam as SocialTabType)
+    : 'feed';
+
+  // Social Navigation Tab: 'feed' | 'reels' | 'chat' | 'explore'
+  const [socialTab, setSocialTabState] = useState<SocialTabType>(initialTab);
+
+  const setSocialTab = (tab: SocialTabType) => {
+    setSocialTabState(tab);
+    setSearchParams(tab === 'feed' ? {} : { tab }, { replace: true });
+  };
+
+  useEffect(() => {
+    if (normalizedTabParam && ['feed', 'reels', 'chat', 'explore'].includes(normalizedTabParam)) {
+      setSocialTabState(normalizedTabParam as SocialTabType);
+    }
+  }, [normalizedTabParam]);
 
   // Posts State
   const [prayers, setPrayers] = useState<SocialPost[]>(INITIAL_COMMUNITY_PRAYERS as SocialPost[]);
@@ -253,7 +273,7 @@ export default function Prayers() {
 
   return (
     <div className="min-h-screen bg-[#0A0A0E] text-white pb-24">
-      {/* 1. Instagram-Style Top Social Navigation Bar (Home, Reels, Direct, Search) */}
+      {/* 1. Instagram-Style Top Social Navigation Bar (Feed, Reels, Chat, Explorar) */}
       <InstagramSocialBar
         activeTab={socialTab}
         onTabChange={(tab) => setSocialTab(tab)}
@@ -268,10 +288,12 @@ export default function Prayers() {
             onOpenCreateReel={() => setShowCreateReelModal(true)}
           />
         </div>
-      ) : socialTab === 'direct' ? (
-        /* Direct Messages View (Instagram Direct Tab) */
-        <div className="max-w-2xl mx-auto px-2 sm:px-4 pt-4">
-          <DirectMessagesView />
+      ) : socialTab === 'chat' ? (
+        /* Chat da Comunidade dentro da rede social */
+        <div className="max-w-7xl mx-auto px-0 sm:px-2 pt-0 sm:pt-2">
+          <React.Suspense fallback={<div className="py-16 text-center text-sm text-white/60">Carregando conversas...</div>}>
+            <CommunityChat embedded />
+          </React.Suspense>
         </div>
       ) : socialTab === 'explore' ? (
         /* Explore & Search View (Instagram Search Tab) */
