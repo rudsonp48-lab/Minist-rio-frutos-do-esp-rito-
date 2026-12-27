@@ -1169,6 +1169,7 @@ app.post("/api/notifications/send-push", requireAuth("/api/notifications/send-pu
     title = "Ecclesia - Frutos do Espírito",
     body = "Nova mensagem no aplicativo",
     icon = "/church_logo.png",
+    image,
     badge = "/church_logo_transparent.png",
     url = "/chat",
     type = "general",
@@ -1208,6 +1209,7 @@ app.post("/api/notifications/send-push", requireAuth("/api/notifications/send-pu
       title,
       body,
       icon: safeIcon,
+      image: (typeof image === "string" && !image.startsWith("data:")) ? image : undefined,
       badge: safeBadge,
       url,
       type,
@@ -1217,8 +1219,9 @@ app.post("/api/notifications/send-push", requireAuth("/api/notifications/send-pu
       timestamp: Date.now()
     });
 
+    const isCallPush = type === "call_incoming" || type === "call_video" || type === "call_audio";
     const options: any = {
-      TTL: 86400, // 24 hours
+      TTL: isCallPush ? 60 : 86400,
       urgency: "high"
     };
 

@@ -262,6 +262,7 @@ export async function sendPushNotificationToServer(params: {
   title: string;
   body: string;
   icon?: string;
+  image?: string;
   url?: string;
   type?: string;
   callId?: string;
@@ -288,6 +289,7 @@ export async function sendPushNotificationToServer(params: {
         title: params.title,
         body: params.body,
         icon: safeIcon,
+        image: params.image && !params.image.startsWith('data:') ? params.image : undefined,
         badge: '/church_logo_transparent.png',
         url: params.url || '/chat',
         type: params.type || 'general',
@@ -407,7 +409,7 @@ export async function triggerCallNotification(params: {
     : `📞 Chamada de Voz de ${params.callerName}`;
 
   const body = `Tocando no Frutos do Espírito... Toque para atender.`;
-  const icon = params.callerPhoto || '/icon.svg';
+  const icon = params.callerPhoto || '/church_logo.png';
 
   try {
     if ('serviceWorker' in navigator) {
@@ -416,13 +418,14 @@ export async function triggerCallNotification(params: {
         await reg.showNotification(title, {
           body,
           icon,
-          badge: '/icon.svg',
+          image: params.callerPhoto || undefined,
+          badge: '/church_logo_transparent.png',
           tag: `call_${params.callId}`,
           renotify: true,
           requireInteraction: true,
           vibrate: [500, 200, 500, 200, 500, 200, 1000],
           data: {
-            url: `/chat`,
+            url: `/social?tab=chat`,
             callId: params.callId,
             type: 'call_incoming'
           },
@@ -682,7 +685,7 @@ export async function notifyCallIncoming(params: {
       read: false,
       createdAt: serverTimestamp(),
       createdAtIso: new Date().toISOString(),
-      actionUrl: '/chat'
+      actionUrl: '/social?tab=chat'
     });
 
     // Dispatch Web Push so remote device rings on lock screen (only on recipient's devices, not caller's)
@@ -691,8 +694,9 @@ export async function notifyCallIncoming(params: {
       senderUid: params.callerUid,
       title,
       body: `Chamada ${isVideo ? 'de vídeo' : 'de voz'} ao vivo de ${params.callerName}. Toque para atender.`,
-      icon: params.callerPhoto || '/icon.svg',
-      url: '/chat',
+      icon: params.callerPhoto || '/church_logo.png',
+      image: params.callerPhoto || undefined,
+      url: '/social?tab=chat',
       type: 'call_incoming',
       callId: params.callId
     });

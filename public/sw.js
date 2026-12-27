@@ -1,5 +1,5 @@
 // Service Worker for App Frutos do Espírito - Push Notifications, Background Calls & Offline Cache
-const CACHE_NAME = 'frutos-app-v2-0-0';
+const CACHE_NAME = 'frutos-app-v2-0-1';
 const OFFLINE_SHELL = ['/', '/index.html', '/manifest.json', '/church_logo.png', '/church_logo_transparent.png'];
 
 self.addEventListener('install', (event) => {
@@ -87,13 +87,16 @@ self.addEventListener('push', (event) => {
   const notificationOptions = {
     body: data.body,
     icon: safeIcon,
+    image: (data.image && typeof data.image === 'string' && !data.image.startsWith('data:'))
+      ? data.image
+      : undefined,
     badge: safeBadge,
     tag: data.tag || (isCall ? `call_${data.callId || Date.now()}` : isDm ? `dm_${data.senderUid}` : `msg_${Date.now()}`),
     renotify: true,
     requireInteraction: true, // Crucial for mobile lock screen visibility
     silent: false,
     timestamp: data.timestamp || Date.now(),
-    vibrate: isCall ? [500, 250, 500, 250, 500, 250, 1000] : [300, 150, 300, 150, 450],
+    vibrate: isCall ? [700, 300, 700, 300, 700, 300, 1200] : [300, 150, 300, 150, 450],
     data: {
       url: data.url || '/chat',
       callId: data.callId,

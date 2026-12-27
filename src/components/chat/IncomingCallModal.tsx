@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { Phone, PhoneOff, Video, ShieldCheck } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Phone, PhoneOff, Video } from 'lucide-react';
+import { motion } from 'motion/react';
 import { CallSession, acceptDirectCall, rejectDirectCall, startRingingLoop, playCallSound } from '../../services/callService';
 
 interface IncomingCallModalProps {
@@ -9,17 +9,16 @@ interface IncomingCallModalProps {
   onDecline: () => void;
 }
 
+// WhatsApp-style full-screen incoming call: the caller's photo fills the
+// screen, the phone rings and vibrates until answered or declined.
 export default function IncomingCallModal({
   incomingCall,
   onAccept,
   onDecline
 }: IncomingCallModalProps) {
-  // Ringing audio loop while call is incoming
   useEffect(() => {
     if (!incomingCall) return;
-
     const stopRing = startRingingLoop('incoming');
-
     return () => {
       stopRing();
     };
@@ -50,115 +49,110 @@ export default function IncomingCallModal({
   };
 
   const isVideo = incomingCall.type === 'video';
+  const photo = incomingCall.caller.photoURL;
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.9, y: 20 }}
-          className="relative w-full max-w-sm rounded-[36px] bg-gradient-to-b from-[#1c1c28] to-[#0f0f15] border border-white/15 p-8 text-center shadow-2xl overflow-hidden flex flex-col items-center"
-        >
-          {/* Ambient background glow */}
-          <div className={`absolute -top-24 w-56 h-56 rounded-full blur-3xl pointer-events-none ${
-            isVideo ? 'bg-purple-600/30' : 'bg-emerald-600/25'
-          }`} />
+    <div className="fixed inset-0 z-[400] overflow-hidden bg-[#0b0b10] text-white">
+      {/* Caller photo as blurred full-screen background */}
+      {photo ? (
+        <img
+          src={photo}
+          alt=""
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        <div className={`absolute inset-0 ${isVideo
+          ? 'bg-gradient-to-b from-purple-950 via-[#14101f] to-black'
+          : 'bg-gradient-to-b from-emerald-950 via-[#0d1512] to-black'}`}
+        />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/20 to-black/85" />
 
-          {/* Top Pill / Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-[11px] font-semibold text-white/80 mb-6">
-            {isVideo ? (
-              <>
-                <Video className="w-3.5 h-3.5 text-purple-400" />
-                <span>Chamada de Vídeo</span>
-              </>
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative flex h-full flex-col items-center px-6 pb-14 pt-20"
+        style={{
+          paddingTop: 'max(5rem, env(safe-area-inset-top))',
+          paddingBottom: 'max(3.5rem, env(safe-area-inset-bottom))',
+        }}
+      >
+        <p className="flex items-center gap-2 text-sm font-medium text-white/80">
+          {isVideo ? <Video className="h-4 w-4" /> : <Phone className="h-4 w-4" />}
+          {isVideo ? 'Chamada de vídeo' : 'Chamada de voz'} • Frutos do Espírito
+        </p>
+
+        {/* Pulsing avatar */}
+        <div className="relative mt-10">
+          <motion.div
+            animate={{ scale: [1, 1.35, 1], opacity: [0.55, 0, 0.55] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+            className={`absolute -inset-5 rounded-full border-2 ${isVideo ? 'border-purple-400/50' : 'border-emerald-400/50'}`}
+          />
+          <motion.div
+            animate={{ scale: [1, 1.18, 1], opacity: [0.8, 0.15, 0.8] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut', delay: 0.25 }}
+            className={`absolute -inset-2.5 rounded-full border-2 ${isVideo ? 'border-purple-300/70' : 'border-emerald-300/70'}`}
+          />
+          <div className={`relative h-36 w-36 rounded-full bg-gradient-to-tr p-1 shadow-2xl ${isVideo
+            ? 'from-purple-600 via-pink-500 to-amber-400'
+            : 'from-emerald-500 via-teal-400 to-cyan-400'}`}
+          >
+            {photo ? (
+              <img
+                src={photo}
+                alt={incomingCall.caller.name}
+                className="h-full w-full rounded-full object-cover"
+                referrerPolicy="no-referrer"
+              />
             ) : (
-              <>
-                <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Chamada de Voz</span>
-              </>
+              <div className="flex h-full w-full items-center justify-center rounded-full bg-[#17171f] text-5xl font-black">
+                {incomingCall.caller.name?.charAt(0)?.toUpperCase() || '✝'}
+              </div>
             )}
           </div>
+        </div>
 
-          {/* Pulsating Avatar Rings (Instagram Style) */}
-          <div className="relative mb-6">
-            {/* Outer wave rings */}
-            <motion.div
-              animate={{ scale: [1, 1.4, 1], opacity: [0.6, 0, 0.6] }}
-              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-              className={`absolute -inset-4 rounded-full border-2 ${
-                isVideo ? 'border-purple-500/40' : 'border-emerald-500/40'
-              }`}
-            />
-            <motion.div
-              animate={{ scale: [1, 1.25, 1], opacity: [0.8, 0.2, 0.8] }}
-              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut', delay: 0.3 }}
-              className={`absolute -inset-2 rounded-full border-2 ${
-                isVideo ? 'border-purple-400/60' : 'border-emerald-400/60'
-              }`}
-            />
+        <h2 className="mt-8 max-w-full truncate text-center text-3xl font-bold">
+          {incomingCall.caller.name}
+        </h2>
+        <p className="mt-2 flex items-center gap-2 text-base text-white/75">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+          Ligando para você…
+        </p>
 
-            {/* Avatar image / initials */}
-            <div className={`relative w-28 h-28 rounded-full p-1 bg-gradient-to-tr shadow-xl ${
-              isVideo 
-                ? 'from-purple-600 via-pink-500 to-amber-400' 
-                : 'from-emerald-500 via-teal-400 to-cyan-400'
-            }`}>
-              {incomingCall.caller.photoURL ? (
-                <img
-                  src={incomingCall.caller.photoURL}
-                  alt={incomingCall.caller.name}
-                  className="w-full h-full object-cover rounded-full"
-                />
-              ) : (
-                <div className="w-full h-full bg-[#121218] rounded-full flex items-center justify-center text-3xl font-black text-white">
-                  {incomingCall.caller.name?.charAt(0) || '✝'}
-                </div>
-              )}
-            </div>
+        <div className="flex-1" />
+
+        {/* Decline / Accept */}
+        <div className="flex w-full max-w-sm items-end justify-around">
+          <div className="flex flex-col items-center gap-2.5">
+            <button
+              onClick={handleDecline}
+              aria-label="Recusar chamada"
+              className="flex h-[72px] w-[72px] items-center justify-center rounded-full border border-red-300/40 bg-red-600 text-white shadow-2xl shadow-red-950/60 transition-transform active:scale-90"
+            >
+              <PhoneOff className="h-8 w-8" />
+            </button>
+            <span className="text-sm font-medium text-white/85">Recusar</span>
           </div>
 
-          {/* Caller Name & Status */}
-          <h2 className="text-xl font-bold text-white mb-1 truncate max-w-[240px]">
-            {incomingCall.caller.name}
-          </h2>
-          <p className="text-xs text-white/60 mb-8 flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Ligando para você...
-          </p>
-
-          {/* Accept / Decline Action Buttons (Instagram Style) */}
-          <div className="w-full flex items-center justify-around px-4">
-            {/* Decline Button */}
-            <div className="flex flex-col items-center gap-2">
-              <button
-                onClick={handleDecline}
-                className="w-16 h-16 rounded-full bg-red-600 hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-red-900/40 transition-all border border-red-400/30"
-                title="Recusar chamada"
-              >
-                <PhoneOff className="w-7 h-7" />
-              </button>
-              <span className="text-xs font-semibold text-white/70">Recusar</span>
-            </div>
-
-            {/* Accept Button */}
-            <div className="flex flex-col items-center gap-2">
-              <button
-                onClick={handleAccept}
-                className={`w-16 h-16 rounded-full active:scale-95 text-white flex items-center justify-center shadow-lg transition-all border ${
-                  isVideo 
-                    ? 'bg-gradient-to-tr from-purple-600 to-pink-500 hover:from-purple-500 hover:to-pink-400 shadow-purple-900/50 border-purple-300/40' 
-                    : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-900/50 border-emerald-300/40'
-                }`}
-                title="Atender chamada"
-              >
-                {isVideo ? <Video className="w-7 h-7" /> : <Phone className="w-7 h-7" />}
-              </button>
-              <span className="text-xs font-semibold text-white">Atender</span>
-            </div>
+          <div className="flex flex-col items-center gap-2.5">
+            <motion.button
+              animate={{ scale: [1, 1.08, 1] }}
+              transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+              onClick={handleAccept}
+              aria-label="Atender chamada"
+              className={`flex h-[72px] w-[72px] items-center justify-center rounded-full text-white shadow-2xl transition-transform active:scale-90 ${isVideo
+                ? 'border border-purple-300/50 bg-gradient-to-tr from-purple-600 to-pink-500 shadow-purple-950/60'
+                : 'border border-emerald-300/50 bg-emerald-600 shadow-emerald-950/60'}`}
+            >
+              {isVideo ? <Video className="h-8 w-8" /> : <Phone className="h-8 w-8" />}
+            </motion.button>
+            <span className="text-sm font-semibold">Atender</span>
           </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+        </div>
+      </motion.div>
+    </div>
   );
 }

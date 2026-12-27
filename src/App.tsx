@@ -230,7 +230,9 @@ function AppContent({ user, isAdmin }: { user: User | null, isAdmin: boolean }) 
       // Only show incoming call if we are not already in that call
       if (call && activeDirectCall?.id !== call.id) {
         setIncomingCall(call);
-        // Trigger system background push notification & vibration (rings on lock screen / other apps)
+        // Full-screen call UI rings in-app; the system notification is only
+        // for when the app is in the background.
+        if (document.visibilityState === 'visible') return;
         triggerCallNotification({
           callerName: call.caller.name,
           callType: call.type,

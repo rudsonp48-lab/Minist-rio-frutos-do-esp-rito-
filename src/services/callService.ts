@@ -263,15 +263,28 @@ export async function createDirectCall(params: {
   });
 
   // Dispatch instant in-app and browser call notification to the recipient
-  notifyCallIncoming({
+  const ringParams = {
     recipientUid: params.receiverUid,
     callerUid: user.uid,
     callerName,
     callerPhoto,
     callId,
     callType: params.type
-  }).catch((err) => {
+  };
+  notifyCallIncoming(ringParams).catch((err) => {
     console.debug('[CallService] Instant notification dispatch note:', err);
+  });
+  // Keep ringing the other phone (repeat push) while the call is unanswered,
+  // like a real phone call, instead of a single small notification.
+  [10000, 20000].forEach((delay) => {
+    setTimeout(async () => {
+      try {
+        const snap = await getDoc(callRef);
+        if (snap.exists() && snap.data()?.status === 'ringing') {
+          await notifyCallIncoming(ringParams);
+        }
+      } catch {}
+    }, delay);
   });
 
   return callSession;
