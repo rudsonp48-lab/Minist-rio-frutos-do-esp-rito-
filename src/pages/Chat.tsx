@@ -15,7 +15,9 @@ import {
   Phone, 
   Video, 
   UserCheck,
-  Bell
+  Bell,
+  Check,
+  CheckCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSearchParams, Link } from 'react-router-dom';
@@ -134,6 +136,28 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
     });
     return () => unsubUsers();
   }, [initialDmUser]);
+
+  // Keep the open conversation's presence (online / visto por último) fresh
+  useEffect(() => {
+    if (!activeDmUser?.uid) return;
+    const fresh = activeUsers.find(u => u.uid === activeDmUser.uid);
+    if (fresh && fresh !== activeDmUser) setActiveDmUser(fresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeUsers, activeDmUser?.uid]);
+
+  // Mark the open DM as read whenever new messages arrive while viewing it,
+  // so the other person sees the colored double tick (read receipt).
+  useEffect(() => {
+    if (!activeDmUser || !currentUser || messages.length === 0) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    const last = messages[messages.length - 1];
+    const conv = conversations.find(c => c.id === activeChannelId);
+    const myLastReadId = conv?.lastReadMessageIds?.[currentUser.uid];
+    if (last.senderId !== currentUser.uid && myLastReadId !== last.id) {
+      markConversationAsRead(activeChannelId, currentUser.uid, last.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, activeChannelId, activeDmUser?.uid]);
 
   // Handle URL query parameter changes
   useEffect(() => {
@@ -647,12 +671,17 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
                     );
                   }
 
-                  return processedMembers.map(({ member, unreadCount, lastMessage, lastMessageSenderId, lastMessageIso, isOnline }) => {
+                  return processedMembers.map(({ member, conv, unreadCount, lastMessage, lastMessageSenderId, lastMessageIso, isOnline }) => {
                     const isCurrent = activeDmUser?.uid === member.uid;
                     const isSentByMe = lastMessageSenderId === currentUser?.uid;
                     const hasUnread = unreadCount > 0 && !isCurrent;
                     const timeLabel = formatRelativeChatTime(lastMessageIso);
                     const lastSeenText = formatUserLastSeen(member);
+                    const recipientReadAt = conv?.lastReadAt?.[member.uid];
+                    const lastMessageSeen = !!(
+                      isSentByMe && recipientReadAt && lastMessageIso &&
+                      new Date(recipientReadAt).getTime() >= new Date(lastMessageIso).getTime()
+                    );
 
                     return (
                       <button
@@ -734,9 +763,13 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
                                   : 'text-white/40'
                           }`}>
                             {lastMessage ? (
-                              <span>
-                                {isSentByMe ? <span className="text-white/40 font-normal">Você: </span> : null}
-                                {lastMessage}
+                              <span className="flex items-center gap-1">
+                                {isSentByMe && (
+                                  lastMessageSeen
+                                    ? <CheckCheck className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+                                    : <Check className="w-3.5 h-3.5 shrink-0 text-white/40" />
+                                )}
+                                <span className="truncate">{lastMessage}</span>
                               </span>
                             ) : (
                               <span>
@@ -748,6 +781,11 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
                               </span>
                             )}
                           </p>
+                          {lastMessage && (
+                            <p className={`text-[10px] truncate leading-tight mt-0.5 ${isOnline ? 'text-emerald-400/90 font-medium' : 'text-white/35'}`}>
+                              {isOnline ? 'online agora' : lastSeenText}
+                            </p>
+                          )}
                         </div>
                       </button>
                     );
@@ -821,7 +859,7 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
                       {isOnline ? (
                         <p className="text-[10px] sm:text-[11px] text-emerald-400 font-semibold flex items-center gap-1 truncate">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                          <span className="truncate">Online agora</span>
+                          <span className="truncate">online agora</span>
                         </p>
                       ) : (
                         <p className="text-[10px] sm:text-[11px] text-white/50 flex items-center gap-1 truncate">
@@ -942,14 +980,34 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
             </div>
 
             {/* List of Messages */}
-            {messages.map((msg) => (
-              <ChatMessageBubble
-                key={msg.id}
-                message={msg}
-                onReply={(m) => setReplyingTo(m)}
-                isAdmin={currentUser?.email === 'rudson.p48@gmail.com'}
-              />
-            ))}
+            {messages.map((msg, msgIdx) => {
+              // WhatsApp-style receipt for my DM messages: one gray tick
+              // until the other person opens the conversation, then two
+              // colored ticks.
+              let receiptStatus: 'sent' | 'read' | undefined;
+              if (activeDmUser && currentUser && msg.senderId === currentUser.uid) {
+                const conv = conversations.find(c => c.id === activeChannelId);
+                const recipientLastReadId = conv?.lastReadMessageIds?.[activeDmUser.uid];
+                const recipientReadAt = conv?.lastReadAt?.[activeDmUser.uid];
+                const readIdx = recipientLastReadId
+                  ? messages.findIndex(m => m.id === recipientLastReadId)
+                  : -1;
+                const seenByTime = !!(
+                  recipientReadAt && msg.createdAtIso &&
+                  new Date(recipientReadAt).getTime() >= new Date(msg.createdAtIso).getTime()
+                );
+                receiptStatus = (readIdx >= msgIdx || seenByTime) ? 'read' : 'sent';
+              }
+              return (
+                <ChatMessageBubble
+                  key={msg.id}
+                  message={msg}
+                  onReply={(m) => setReplyingTo(m)}
+                  isAdmin={currentUser?.email === 'rudson.p48@gmail.com'}
+                  receiptStatus={receiptStatus}
+                />
+              );
+            })}
 
             <div ref={messagesEndRef} />
           </div>

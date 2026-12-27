@@ -61,11 +61,11 @@ export function isUserReallyOnline(user: ActiveUser): boolean {
  */
 export function formatUserLastSeen(user: ActiveUser): string {
   if (isUserReallyOnline(user)) {
-    return 'Online agora';
+    return 'online agora';
   }
 
   if (!user.lastSeen) {
-    return 'Offline';
+    return 'offline';
   }
 
   let lastSeenDate: Date;
@@ -78,10 +78,10 @@ export function formatUserLastSeen(user: ActiveUser): string {
   } else if (typeof user.lastSeen === 'string') {
     lastSeenDate = new Date(user.lastSeen);
   } else {
-    return 'Offline';
+    return 'offline';
   }
 
-  if (isNaN(lastSeenDate.getTime())) return 'Offline';
+  if (isNaN(lastSeenDate.getTime())) return 'offline';
 
   const now = new Date();
   const diffMs = now.getTime() - lastSeenDate.getTime();
@@ -89,26 +89,26 @@ export function formatUserLastSeen(user: ActiveUser): string {
   const diffHours = Math.floor(diffMinutes / 60);
 
   if (diffMinutes < 1) {
-    return 'Visto há instantes';
+    return 'visto por último há instantes';
   }
   if (diffMinutes < 60) {
-    return `Visto há ${diffMinutes} min`;
+    return `visto por último há ${diffMinutes} min`;
   }
   
   const isToday = now.toDateString() === lastSeenDate.toDateString();
   const timeStr = lastSeenDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   if (isToday) {
-    return `Visto hoje às ${timeStr}`;
+    return `visto por último hoje às ${timeStr}`;
   }
 
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (yesterday.toDateString() === lastSeenDate.toDateString()) {
-    return `Visto ontem às ${timeStr}`;
+    return `visto por último ontem às ${timeStr}`;
   }
 
-  return `Visto em ${lastSeenDate.toLocaleDateString([], { day: '2-digit', month: '2-digit' })} às ${timeStr}`;
+  return `visto por último em ${lastSeenDate.toLocaleDateString([], { day: '2-digit', month: '2-digit' })} às ${timeStr}`;
 }
 
 /**

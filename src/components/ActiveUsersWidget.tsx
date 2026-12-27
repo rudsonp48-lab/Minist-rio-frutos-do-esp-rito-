@@ -95,125 +95,156 @@ export default function ActiveUsersWidget() {
     return u.currentActivity === filterActivity;
   });
 
+  // You first, then whoever is online, then the rest of the congregation.
+  const sortedUsers = [...users].sort((a, b) => {
+    const rank = (u: ActiveUser) =>
+      u.uid === currentUser?.uid ? 0 : u.isOnline ? 1 : 2;
+    return rank(a) - rank(b);
+  });
+
+  const activityLabel = (member: ActiveUser) => {
+    switch (member.currentActivity) {
+      case 'praying': return 'Orando';
+      case 'reading_bible': return 'Lendo a Palavra';
+      case 'listening_worship': return 'Ouvindo louvor';
+      case 'studying': return 'Estudando';
+      default: return member.isOnline ? 'Em comunhão' : 'Ausente';
+    }
+  };
+
+  const avatarGradient = (name?: string) => {
+    const gradients = [
+      'from-violet-500 to-fuchsia-500',
+      'from-amber-400 to-rose-500',
+      'from-sky-400 to-violet-500',
+      'from-emerald-400 to-teal-600',
+      'from-rose-400 to-purple-600',
+    ];
+    let hash = 0;
+    for (const ch of name || '?') hash = (hash * 31 + ch.charCodeAt(0)) % 997;
+    return gradients[hash % gradients.length];
+  };
+
   return (
-    <section className="w-full relative">
-      {/* Header Bar */}
-      <div className="flex items-center justify-between mb-4 px-2">
-        <div className="flex items-center gap-3">
-          <div className="relative flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 text-emerald-400">
-            <Users className="w-5 h-5" />
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+    <section className="w-full relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-b from-white/[0.05] to-white/[0.02] px-4 py-4 sm:px-5 sm:py-5 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+      {/* Ambient glow */}
+      <div className="pointer-events-none absolute -top-24 right-0 h-48 w-72 rounded-full bg-violet-600/[0.13] blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-28 left-10 h-40 w-56 rounded-full bg-emerald-500/[0.07] blur-3xl" />
+
+      {/* Header */}
+      <div className="relative flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
+            <h2 className="truncate text-[17px] font-semibold tracking-tight text-white sm:text-lg">
+              Irmãos conectados
+            </h2>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl sm:text-2xl font-display font-bold tracking-tight text-white">
-                Irmãos Conectados Agora
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
-                {onlineCount} Online
-              </span>
-            </div>
-            <p className="text-xs text-white/50 hidden sm:block">
-              Membros e liderança da igreja reunidos em comunhão
-            </p>
-          </div>
+          <p className="mt-0.5 pl-4 text-xs text-white/45">
+            {onlineCount > 0
+              ? `${onlineCount} ${onlineCount === 1 ? 'online' : 'online'} agora · em comunhão`
+              : 'Ninguém online no momento'}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             onClick={() => setShowStatusModal(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 shadow-sm"
+            title="Meu status"
+            aria-label="Meu status"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-xs font-medium text-white/80 transition-all hover:bg-white/10 hover:text-white active:scale-95"
           >
-            <Smile className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline">Meu Status</span>
+            <Smile className="h-4 w-4 text-amber-300" />
+            <span className="hidden sm:inline">Meu status</span>
           </button>
-
           <button
             onClick={() => setShowAllMembersModal(true)}
-            className="text-xs font-bold text-[var(--theme-color)] hover:opacity-80 transition-opacity flex items-center gap-0.5 tracking-wider uppercase ml-1"
+            className="flex h-9 items-center gap-0.5 rounded-full px-2.5 text-xs font-semibold text-white/60 transition-colors hover:text-white active:scale-95"
           >
-            Ver Todos <ChevronRight className="w-4 h-4" />
+            Ver todos
+            <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Horizontal Reel of Online Users */}
-      <div className="relative">
+      {/* Presence rail */}
+      <div className="relative mt-4">
         {users.length === 0 ? (
-          <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-center text-xs text-white/50">
-            Nenhum irmão online no momento.
+          <div className="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-xs text-white/45">
+            Quando os irmãos entrarem no aplicativo, eles aparecem aqui.
           </div>
         ) : (
-          <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-3 -mx-6 px-6 lg:mx-0 lg:px-0 snap-x snap-mandatory">
-            {users.map((member, idx) => {
+          <div className="scrollbar-hide -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 sm:-mx-5 sm:px-5">
+            {sortedUsers.map((member, idx) => {
               const isMe = member.uid === currentUser?.uid;
+              const firstName = isMe
+                ? 'Você'
+                : (member.name || 'Membro').trim().split(/\s+/)[0];
               return (
-                <motion.div
+                <motion.button
                   key={member.uid}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: idx * 0.04 }}
-                  className="shrink-0 snap-start"
+                  type="button"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(idx, 10) * 0.04, duration: 0.35 }}
+                  onClick={() => setSelectedUser(member)}
+                  className="group flex w-[84px] shrink-0 flex-col items-center rounded-3xl px-1 pb-2 pt-1.5 text-center transition-colors hover:bg-white/[0.04] active:scale-[0.97]"
                 >
-                  <div
-                    onClick={() => setSelectedUser(member)}
-                    className={`group cursor-pointer relative p-3 rounded-[24px] bg-[#141419]/80 hover:bg-[#1C1C24] border transition-all duration-300 w-[140px] sm:w-[155px] flex flex-col items-center text-center shadow-lg ${
-                      isMe 
-                        ? 'border-[var(--theme-color)]/50 ring-1 ring-[var(--theme-color)]/30' 
-                        : 'border-white/10 hover:border-white/20'
-                    }`}
-                  >
-                    {/* Avatar with Online Pulse Indicator */}
-                    <div className="relative mb-2">
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-emerald-500 p-[2px] shadow-md group-hover:scale-105 transition-transform duration-300">
+                  <span className="relative block">
+                    <span
+                      className={`block rounded-full p-[2.5px] transition-transform duration-300 group-hover:scale-[1.04] ${
+                        member.isOnline
+                          ? 'bg-gradient-to-tr from-violet-500 via-fuchsia-500 to-amber-400'
+                          : 'bg-white/15'
+                      }`}
+                    >
+                      <span className="block rounded-full bg-[#101014] p-[2.5px]">
                         {member.photoURL ? (
-                          <img 
-                            src={member.photoURL} 
-                            alt={member.name} 
-                            className="w-full h-full object-cover rounded-[14px]"
+                          <img
+                            src={member.photoURL}
+                            alt={member.name}
+                            className={`h-14 w-14 rounded-full object-cover ${member.isOnline ? '' : 'opacity-60 grayscale-[35%]'}`}
                             referrerPolicy="no-referrer"
                           />
                         ) : (
-                          <div className="w-full h-full bg-black rounded-[14px] flex items-center justify-center font-bold text-white text-base">
-                            {member.name?.charAt(0).toUpperCase()}
-                          </div>
+                          <span
+                            className={`flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br text-lg font-semibold text-white ${avatarGradient(member.name)} ${member.isOnline ? '' : 'opacity-60'}`}
+                          >
+                            {member.name?.charAt(0).toUpperCase() || '?'}
+                          </span>
                         )}
-                      </div>
-
-                      {/* Online status dot */}
-                      {member.isOnline && (
-                        <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-[#141419] flex items-center justify-center shadow-sm">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                        </span>
-                      )}
-
-                      {/* Disciple Level / Role Tag */}
-                      {member.level && (
-                        <span className="absolute -top-1.5 -left-1.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-[9px] font-black text-black shadow-md border border-amber-300">
-                          Nv.{member.level}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Name & Role */}
-                    <h3 className="text-xs font-bold text-white truncate max-w-full group-hover:text-[var(--theme-color)] transition-colors">
-                      {member.name}
-                    </h3>
-                    <span className="text-[10px] text-white/50 font-medium truncate max-w-full mb-1">
-                      {isMe ? 'Você' : (member.role || 'Membro')}
+                      </span>
                     </span>
 
-                    {/* Spiritual Status Pill */}
-                    <div className="w-full mt-1 px-2 py-1 rounded-xl bg-black/40 border border-white/5 flex items-center justify-center gap-1">
-                      <span className="text-[9px] text-white/80 font-medium truncate">
-                        {member.statusMessage || 'Em comunhão'}
+                    {member.isOnline && (
+                      <span className="absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full border-[3px] border-[#141419] bg-emerald-400" />
+                    )}
+                    {isMe && (
+                      <span className="absolute -bottom-1 left-1/2 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border-2 border-[#141419] bg-violet-500 text-[13px] font-bold leading-none text-white">
+                        +
                       </span>
-                    </div>
-                  </div>
-                </motion.div>
+                    )}
+                  </span>
+
+                  <span className="mt-2 w-full truncate text-[12px] font-medium leading-tight text-white/90">
+                    {firstName}
+                  </span>
+                  <span className="mt-0.5 w-full truncate text-[10.5px] leading-tight text-white/40">
+                    {isMe ? 'Seu status' : activityLabel(member)}
+                  </span>
+                  {member.level ? (
+                    <span className="mt-1.5 rounded-full bg-amber-400/10 px-1.5 py-px text-[9px] font-semibold tracking-wide text-amber-300/90">
+                      NÍVEL {member.level}
+                    </span>
+                  ) : (
+                    <span className="mt-1.5 px-1.5 py-px text-[9px] font-semibold tracking-wide text-transparent">
+                      ·
+                    </span>
+                  )}
+                </motion.button>
               );
             })}
           </div>

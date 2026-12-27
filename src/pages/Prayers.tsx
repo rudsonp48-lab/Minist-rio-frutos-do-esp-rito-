@@ -321,7 +321,7 @@ export default function Prayers() {
           />
 
           {/* Feed Container */}
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 space-y-6">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 space-y-5">
             {/* Active Connected Users Reel */}
             <ActiveUsersWidget />
 
@@ -334,10 +334,10 @@ export default function Prayers() {
                     setSelectedCategory(cat.id);
                     setSelectedTag(null);
                   }}
-                  className={`px-3.5 py-1.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all border shrink-0 flex items-center gap-1.5 ${
+                  className={`px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all border shrink-0 flex items-center gap-1.5 active:scale-95 ${
                     selectedCategory === cat.id && !selectedTag
-                      ? 'bg-white text-black border-white shadow-lg'
-                      : 'bg-[#141419] text-white/70 hover:text-white border-white/10'
+                      ? 'bg-white text-black border-white shadow-[0_8px_24px_-10px_rgba(255,255,255,0.7)]'
+                      : 'bg-white/[0.04] text-white/60 hover:text-white hover:bg-white/[0.08] border-white/[0.08]'
                   }`}
                 >
                   <span>{cat.emoji}</span>
@@ -360,7 +360,7 @@ export default function Prayers() {
               {/* Main Feed Column */}
               <main className="lg:col-span-8 max-w-xl mx-auto lg:max-w-none w-full space-y-4">
                 {/* Social Quick Composer Card */}
-                <div className="p-4 rounded-2xl sm:rounded-[28px] bg-[#121217] border border-white/10 shadow-xl space-y-3">
+                <div className="p-4 rounded-[28px] bg-gradient-to-b from-white/[0.05] to-white/[0.02] border border-white/[0.08] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl space-y-3">
                   <div 
                     onClick={() => setShowCreatePostModal(true)}
                     className="flex items-center gap-3 cursor-pointer group"
@@ -378,7 +378,7 @@ export default function Prayers() {
                       })()}
                     </div>
 
-                    <div className="flex-1 bg-white/5 border border-white/10 rounded-full px-4 py-2.5 group-hover:border-white/25 transition-colors">
+                    <div className="flex-1 bg-black/30 border border-white/[0.08] rounded-full px-4 py-3 group-hover:border-white/20 transition-colors">
                       <span className="text-xs text-white/50 group-hover:text-white/80 transition-colors">
                         O que Deus colocou no seu coração hoje?
                       </span>
@@ -389,7 +389,7 @@ export default function Prayers() {
                   <div className="flex items-center justify-between gap-1 pt-2 border-t border-white/5 flex-wrap">
                     <button
                       onClick={() => setShowCreatePostModal(true)}
-                      className="px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                      className="px-3 py-2 rounded-full hover:bg-white/[0.06] text-white/70 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-all"
                     >
                       <ImageIcon className="w-4 h-4 text-purple-400" />
                       <span>Postar Foto</span>
@@ -397,7 +397,7 @@ export default function Prayers() {
 
                     <button
                       onClick={() => setShowCreateReelModal(true)}
-                      className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                      className="px-3 py-2 rounded-full hover:bg-white/[0.06] text-white/70 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-all"
                     >
                       <Film className="w-4 h-4 text-rose-400" />
                       <span>Gravar Reel</span>
@@ -405,7 +405,7 @@ export default function Prayers() {
 
                     <button
                       onClick={() => setShowCreateStoryModal(true)}
-                      className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                      className="px-3 py-2 rounded-full hover:bg-white/[0.06] text-white/70 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-all"
                     >
                       <Sparkles className="w-4 h-4 text-amber-400" />
                       <span>Novo Story</span>
@@ -413,7 +413,7 @@ export default function Prayers() {
 
                     <button
                       onClick={() => setShowCreatePostModal(true)}
-                      className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600 text-white text-xs font-bold flex items-center gap-1.5 ml-auto shadow-md active:scale-95 transition-transform"
+                      className="px-4 py-2 rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 text-white text-xs font-semibold flex items-center gap-1.5 ml-auto shadow-[0_10px_28px_-10px_rgba(217,70,239,0.8)] active:scale-95 transition-transform"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Publicar</span>

@@ -25,6 +25,9 @@ interface ChatMessageBubbleProps {
   message: ChatMessage;
   onReply: (message: ChatMessage) => void;
   isAdmin?: boolean;
+  // WhatsApp-style read receipt for my direct messages:
+  // 'sent' = one gray tick (not seen yet), 'read' = two colored ticks.
+  receiptStatus?: 'sent' | 'read';
 }
 
 const SPIRITUAL_REACTION_EMOJIS = [
@@ -39,7 +42,8 @@ const SPIRITUAL_REACTION_EMOJIS = [
 export default function ChatMessageBubble({
   message,
   onReply,
-  isAdmin = false
+  isAdmin = false,
+  receiptStatus
 }: ChatMessageBubbleProps) {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
@@ -216,10 +220,17 @@ export default function ChatMessageBubble({
             </div>
           )}
 
-          {/* Message Sent indicator for current user */}
-          {isMe && (
-            <div className="flex justify-end mt-1">
-              <CheckCheck className="w-3 h-3 text-purple-200" />
+          {/* Time + read receipt (WhatsApp-style ticks) */}
+          {isMe && receiptStatus && (
+            <div className="flex items-center justify-end gap-1 mt-1 -mb-0.5">
+              <span className="text-[10px] leading-none text-white/60">
+                {formatTimestamp(message.createdAt, message.createdAtIso)}
+              </span>
+              {receiptStatus === 'read' ? (
+                <CheckCheck className="w-4 h-4 text-sky-300" aria-label="Mensagem vista" />
+              ) : (
+                <Check className="w-4 h-4 text-white/50" aria-label="Mensagem enviada, ainda não vista" />
+              )}
             </div>
           )}
         </div>

@@ -79,6 +79,10 @@ export interface ConversationSummary {
   lastMessageTime?: any;
   lastMessageIso?: string;
   unreadCounts?: Record<string, number>;
+  // Read receipts (WhatsApp-style ticks): when each participant last read
+  // this conversation, and the last message they had seen at that point.
+  lastReadAt?: Record<string, string>;
+  lastReadMessageIds?: Record<string, string>;
   updatedAt?: any;
 }
 
@@ -399,15 +403,24 @@ export function subscribeToUserConversations(
 /**
  * Clears unread counter for a user in a conversation
  */
-export async function markConversationAsRead(channelId: string, userUid: string) {
+export async function markConversationAsRead(
+  channelId: string,
+  userUid: string,
+  lastReadMessageId?: string
+) {
   if (!channelId || !userUid) return;
   try {
     const convRef = doc(db, 'conversations', channelId);
-    await updateDoc(convRef, {
-      [`unreadCounts.${userUid}`]: 0
-    });
+    await setDoc(convRef, {
+      id: channelId,
+      channelId,
+      unreadCounts: { [userUid]: 0 },
+      lastReadAt: { [userUid]: new Date().toISOString() },
+      ...(lastReadMessageId
+        ? { lastReadMessageIds: { [userUid]: lastReadMessageId } }
+        : {}),
+    }, { merge: true });
   } catch (err) {
-    // Document may not exist yet or merge failure
     console.debug('[ChatService] Error marking conversation as read:', err);
   }
 }
