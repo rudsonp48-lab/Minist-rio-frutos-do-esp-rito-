@@ -35,12 +35,14 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { db, auth } from '../lib/firebase';
 import { getCachedUserPhoto } from '../services/userService';
-import { 
+import { showQuotaToastIfNeeded } from '../lib/toast';
+import {
   collection, 
   addDoc, 
   query, 
   onSnapshot, 
-  orderBy, 
+  orderBy,
+  limit, 
   serverTimestamp, 
   updateDoc, 
   doc, 
@@ -158,7 +160,7 @@ export default function Prayers() {
 
   // Real-time Posts Subscription
   useEffect(() => {
-    const q = query(collection(db, 'prayers'), orderBy('createdAt', 'desc'));
+    const q = query(collection(db, 'prayers'), orderBy('createdAt', 'desc'), limit(30));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const firestorePrayers: SocialPost[] = snapshot.docs.map(doc => ({
@@ -177,6 +179,7 @@ export default function Prayers() {
       setLoading(false);
     }, (error) => {
       console.debug('[Prayers] Snapshot fallback:', error);
+      showQuotaToastIfNeeded(error);
       setPrayers(INITIAL_COMMUNITY_PRAYERS as SocialPost[]);
       setLoading(false);
     });

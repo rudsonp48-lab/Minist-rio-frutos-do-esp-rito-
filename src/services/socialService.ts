@@ -1,3 +1,4 @@
+import { showQuotaToastIfNeeded } from '../lib/toast';
 import { uploadMediaIfNeeded } from './mediaUpload';
 import { ADMIN_EMAIL } from '../lib/admin';
 import { db, auth } from '../lib/firebase';
@@ -156,7 +157,7 @@ export function subscribeToStories(callback: (groups: UserStoryGroup[]) => void)
   const q = query(
     collection(db, 'stories'),
     orderBy('createdAt', 'desc'),
-    limit(50)
+    limit(30)
   );
 
   let expiryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -236,6 +237,7 @@ export function subscribeToStories(callback: (groups: UserStoryGroup[]) => void)
     emitActiveGroups();
   }, (err) => {
     console.debug('[SocialService] Error fetching stories:', err);
+    showQuotaToastIfNeeded(err);
     callback([]);
   });
 
@@ -327,7 +329,7 @@ export function subscribeToReels(callback: (reels: SocialReel[]) => void) {
   const q = query(
     collection(db, 'reels'),
     orderBy('createdAt', 'desc'),
-    limit(40)
+    limit(24)
   );
 
   return onSnapshot(q, (snapshot) => {
@@ -433,7 +435,7 @@ export function subscribeToReelComments(reelId: string, callback: (comments: Ree
   const q = query(
     collection(db, 'reels', reelId, 'comments'),
     orderBy('createdAt', 'asc'),
-    limit(50)
+    limit(30)
   );
 
   return onSnapshot(q, (snapshot) => {

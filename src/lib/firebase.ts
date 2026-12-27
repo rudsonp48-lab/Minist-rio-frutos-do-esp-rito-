@@ -1,23 +1,22 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Persistent cache: repeat visits read from the device instead of burning
+// the free-tier daily read quota (which ran out on 2026-12-27 and hid the feed).
+export const db = initializeFirestore(
+  app,
+  {
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager(),
+    }),
+  },
+  firebaseConfig.firestoreDatabaseId
+);
 export const auth = getAuth(app);
 
-// Test connection softly without generating noisy console errors during network blips
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    // Expected during offline mode or brief reconnects; firestore gracefully caches locally
-    console.debug("[Firestore] Connection status check:", error instanceof Error ? error.message : error);
-  }
-}
-
-testConnection();
 
 export enum OperationType {
   CREATE = 'create',

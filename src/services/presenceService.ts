@@ -54,7 +54,7 @@ export function isUserReallyOnline(user: ActiveUser): boolean {
   
   const now = Date.now();
   // Active within the last 2.5 minutes (150,000ms)
-  return (now - lastSeenMs) < 150000;
+  return (now - lastSeenMs) < 240000;
 }
 
 /**
@@ -172,7 +172,7 @@ export function startPresenceHeartbeat() {
     if (document.visibilityState === 'visible') {
       updateUserPresence();
     }
-  }, 45000);
+  }, 120000);
 
   // User activity triggers immediate presence refresh throttled to 30s
   let lastActivityUpdate = Date.now();
