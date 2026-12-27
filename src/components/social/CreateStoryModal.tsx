@@ -89,7 +89,7 @@ export default function CreateStoryModal({
       onClose();
     } catch (err) {
       console.error('Error creating story:', err);
-      showToast('Erro ao publicar Story. Verifique a conexão e tente novamente.');
+      showToast(err instanceof Error && err.message ? err.message : 'Erro ao publicar. Verifique a conexão e tente novamente.');
     } finally {
       setIsSubmitting(false);
     }

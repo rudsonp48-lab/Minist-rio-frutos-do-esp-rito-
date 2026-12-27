@@ -87,7 +87,7 @@ export default function CreateReelModal({
       onClose();
     } catch (err) {
       console.error('Error creating reel:', err);
-      showToast('Erro ao publicar Reel. Verifique o vídeo e tente novamente.');
+      showToast(err instanceof Error && err.message ? err.message : 'Erro ao publicar. Verifique a conexão e tente novamente.');
     } finally {
       setIsSubmitting(false);
     }

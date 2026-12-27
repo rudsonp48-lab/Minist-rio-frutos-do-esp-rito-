@@ -37,6 +37,10 @@
       "dest": "api/ai/tts.ts"
     },
     {
+      "src": "/api/media/upload",
+      "dest": "api/media/upload.ts"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "api/index.ts"
     },

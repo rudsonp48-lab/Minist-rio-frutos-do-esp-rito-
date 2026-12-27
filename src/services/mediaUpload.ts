@@ -1,15 +1,10 @@
-import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { upload } from '@vercel/blob/client';
 import { auth } from '../lib/firebase';
-import firebaseConfig from '../../firebase-applet-config.json';
-import { initializeApp, getApps } from 'firebase/app';
 
-// Version 2.0: media (photos, reels, stories, voice notes) is uploaded to
-// Firebase Storage and only the URL is saved in Firestore. Before, whole
-// files were stored as base64 data-URLs inside documents, which broke the
-// 1 MiB Firestore document limit for almost any phone video.
-const app = getApps()[0] || initializeApp(firebaseConfig);
-const storage = getStorage(app);
-
+// Media (stories, reels, posts, chat photos/voice) uploads straight to
+// Vercel Blob and only the URL is saved in Firestore. (Firebase Storage was
+// never enabled on this project — the bucket does not exist — so Blob is
+// the app's media storage since v2.0.1.)
 const MAX_FALLBACK_BYTES = 650 * 1024;
 
 function extensionFor(dataUrl: string): string {
@@ -19,14 +14,21 @@ function extensionFor(dataUrl: string): string {
   if (mime.includes('quicktime')) return 'mov';
   if (mime.includes('png')) return 'png';
   if (mime.includes('webp')) return 'webp';
+  if (mime.includes('gif')) return 'gif';
+  if (mime.includes('heic')) return 'heic';
   if (mime.includes('audio')) return 'webm';
   return 'jpg';
 }
 
+async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
+  const res = await fetch(dataUrl);
+  return res.blob();
+}
+
 /**
- * If `value` is a data-URL, upload it to Storage and return the public URL.
- * Regular URLs pass through untouched. If Storage is unavailable and the
- * file is small enough, fall back to the data-URL so posting still works.
+ * If `value` is a data-URL, upload it and return the public URL.
+ * Regular URLs pass through untouched. If the upload fails and the file is
+ * small enough, fall back to the data-URL so posting still works.
  */
 export async function uploadMediaIfNeeded(
   value: string | null | undefined,
@@ -36,17 +38,24 @@ export async function uploadMediaIfNeeded(
   const uid = auth.currentUser?.uid || 'anonymous';
   const approxBytes = Math.floor((value.length * 3) / 4);
   try {
-    const path = `users/${uid}/${folder}/${Date.now()}-${Math.random()
-      .toString(36)
-      .slice(2, 10)}.${extensionFor(value)}`;
-    const storageRef = ref(storage, path);
-    await uploadString(storageRef, value, 'data_url');
-    return await getDownloadURL(storageRef);
+    const blob = await dataUrlToBlob(value);
+    const idToken = await auth.currentUser?.getIdToken();
+    const result = await upload(
+      `users/${uid}/${folder}/${Date.now()}.${extensionFor(value)}`,
+      blob,
+      {
+        access: 'public',
+        handleUploadUrl: '/api/media/upload',
+        clientPayload: JSON.stringify({ idToken }),
+        contentType: blob.type || undefined,
+      }
+    );
+    return result.url;
   } catch (err) {
-    console.warn('[MediaUpload] Storage upload failed:', err);
+    console.warn('[MediaUpload] Blob upload failed:', err);
     if (approxBytes <= MAX_FALLBACK_BYTES) return value;
     throw new Error(
-      'Não foi possível enviar o arquivo. Verifique a conexão e tente um arquivo menor.'
+      'Não foi possível enviar o arquivo. Verifique a conexão e tente novamente.'
     );
   }
 }
