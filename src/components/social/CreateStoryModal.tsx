@@ -96,12 +96,12 @@ export default function CreateStoryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-xl flex items-end sm:items-center justify-center p-0 sm:p-4">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="w-full max-w-lg bg-[#141419] border border-white/10 rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-lg bg-[#141419] border border-white/10 rounded-t-[32px] sm:rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[92dvh]"
       >
         {/* Modal Header */}
         <div className="p-5 border-b border-white/10 flex items-center justify-between">
@@ -124,9 +124,9 @@ export default function CreateStoryModal({
         </div>
 
         {/* Modal Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1 scrollbar-hide">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0"><div className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1 min-h-0 scrollbar-hide">
           {/* Media Preview Box */}
-          <div className="relative w-full aspect-[9/16] max-h-[320px] bg-black/50 border border-dashed border-white/20 rounded-2xl overflow-hidden flex flex-col items-center justify-center group mx-auto">
+          <div className="relative w-full aspect-[9/16] max-h-[36dvh] bg-black/50 border border-dashed border-white/20 rounded-2xl overflow-hidden flex flex-col items-center justify-center group mx-auto">
             {isProcessing ? (
               <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
                 <div className="w-12 h-12 rounded-full border-2 border-rose-500/30 border-t-rose-500 animate-spin flex items-center justify-center">
@@ -219,8 +219,8 @@ export default function CreateStoryModal({
             <label className="text-xs font-medium text-white/70 block mb-1.5">Ou cole o link direto da imagem/vídeo:</label>
             <input
               type="url"
-              placeholder="https://..."
-              value={mediaUrl}
+              placeholder={mediaUrl.startsWith('data:') ? 'Arquivo selecionado ✓' : 'https://...'}
+              value={mediaUrl.startsWith('data:') ? '' : mediaUrl}
               onChange={(e) => {
                 setMediaUrl(e.target.value);
                 setPreviewError(false);
@@ -241,8 +241,11 @@ export default function CreateStoryModal({
             />
           </div>
 
-          {/* Submit Actions */}
-          <div className="pt-2 flex items-center justify-end gap-3">
+          </div>
+
+          {/* Submit Actions — always visible above the bottom nav */}
+          <div className="shrink-0 flex items-center justify-end gap-3 border-t border-white/10 bg-[#141419] px-5 py-4"
+               style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
             <button
               type="button"
               onClick={onClose}

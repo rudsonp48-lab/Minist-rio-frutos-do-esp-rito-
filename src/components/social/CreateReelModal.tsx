@@ -94,12 +94,12 @@ export default function CreateReelModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-xl flex items-end sm:items-center justify-center p-0 sm:p-4">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="w-full max-w-lg bg-[#141419] border border-white/10 rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-lg bg-[#141419] border border-white/10 rounded-t-[32px] sm:rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[92dvh]"
       >
         {/* Modal Header */}
         <div className="p-5 border-b border-white/10 flex items-center justify-between">
@@ -122,7 +122,7 @@ export default function CreateReelModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1 scrollbar-hide">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0"><div className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1 min-h-0 scrollbar-hide">
           {/* Video Preview / Upload Area */}
           <div className="relative w-full aspect-[9/16] max-h-[280px] bg-black/60 border border-dashed border-white/20 rounded-2xl overflow-hidden flex flex-col items-center justify-center mx-auto">
             {videoUrl ? (
@@ -191,7 +191,7 @@ export default function CreateReelModal({
             <input
               type="url"
               placeholder="https://.../video.mp4"
-              value={videoUrl}
+              value={videoUrl.startsWith('data:') ? '' : videoUrl}
               onChange={(e) => setVideoUrl(e.target.value)}
               className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-white/40 outline-none focus:border-purple-500 transition-colors"
             />
@@ -239,8 +239,11 @@ export default function CreateReelModal({
             />
           </div>
 
-          {/* Actions */}
-          <div className="pt-2 flex items-center justify-end gap-3">
+          </div>
+
+          {/* Actions — always visible above the bottom nav */}
+          <div className="shrink-0 flex items-center justify-end gap-3 border-t border-white/10 bg-[#141419] px-5 py-4"
+               style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
             <button
               type="button"
               onClick={onClose}
