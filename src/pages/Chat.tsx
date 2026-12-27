@@ -1,3 +1,4 @@
+import { ADMIN_EMAIL } from '../lib/admin';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   MessageSquare, 
@@ -1003,7 +1004,7 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
                   key={msg.id}
                   message={msg}
                   onReply={(m) => setReplyingTo(m)}
-                  isAdmin={currentUser?.email === 'rudson.p48@gmail.com'}
+                  isAdmin={currentUser?.email === ADMIN_EMAIL}
                   receiptStatus={receiptStatus}
                 />
               );

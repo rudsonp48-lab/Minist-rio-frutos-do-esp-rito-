@@ -1,3 +1,4 @@
+import { showToast } from '../../lib/toast';
 import React, { useState, useRef } from 'react';
 import { X, Image as ImageIcon, Film, UploadCloud, Send, Sparkles, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -88,7 +89,7 @@ export default function CreateStoryModal({
       onClose();
     } catch (err) {
       console.error('Error creating story:', err);
-      alert('Erro ao publicar Story. Verifique a conexão e tente novamente.');
+      showToast('Erro ao publicar Story. Verifique a conexão e tente novamente.');
     } finally {
       setIsSubmitting(false);
     }

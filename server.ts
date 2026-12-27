@@ -4,6 +4,7 @@ import fs from "fs";
 import dotenv from "dotenv";
 import webpush from "web-push";
 import { buildTheologyPrompts, generateContextualTheologyFallback, TheologyRequest, ChatMessage } from "./src/services/theologyEngine.js";
+import { verifyFirebaseIdToken, checkRateLimit, ADMIN_EMAIL } from "./lib/firebaseAuthVerify.js";
 
 dotenv.config();
 
@@ -36,7 +37,21 @@ async function fetchWithTimeout(resource: RequestInfo | URL, options: RequestIni
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({ limit: "2mb" }));
+
+// Version 2.0: AI, YouTube-proxy and push endpoints require a signed-in
+// Firebase user; they are no longer open to the whole internet.
+const requireAuth = (route: string, limit: number) => async (req: any, res: any, next: any) => {
+  const user = await verifyFirebaseIdToken(req.headers?.authorization);
+  if (!user) {
+    return res.status(401).json({ error: "Faça login para usar este recurso." });
+  }
+  if (!checkRateLimit(`${route}:${user.uid}`, limit)) {
+    return res.status(429).json({ error: "Muitas solicitações. Aguarde um instante." });
+  }
+  req.authUser = user;
+  next();
+};
 
 // Resolve keys either from process.env or import.meta.env equivalents
 const API_KEY = process.env.VITE_YOUTUBE_API_KEY || process.env.YOUTUBE_API_KEY;
@@ -611,7 +626,7 @@ function searchFallbackVideos(query: string): any[] {
 }
 
 // Search API
-app.get("/api/youtube-search", async (req, res) => {
+app.get("/api/youtube-search", requireAuth("/api/youtube-search", 30), async (req: any, res) => {
   const query = (req.query.q as string) || "";
   if (!query) {
     return res.json([]);
@@ -670,7 +685,7 @@ app.get("/api/youtube-search", async (req, res) => {
 
 
 // Channel Live status check API
-app.get("/api/youtube-live", async (req, res) => {
+app.get("/api/youtube-live", requireAuth("/api/youtube-live", 30), async (req: any, res) => {
   const cId = (req.query.channelId as string) || CHANNEL_ID;
   if (!cId) {
     return res.json(FALLBACK_VIDEOS.filter(v => v.type === "live"));
@@ -711,7 +726,7 @@ app.get("/api/youtube-live", async (req, res) => {
 });
 
 // Channel Streams API (active + completed lives)
-app.get("/api/youtube-channel-streams", async (req, res) => {
+app.get("/api/youtube-channel-streams", requireAuth("/api/youtube-channel-streams", 30), async (req: any, res) => {
   const cId = (req.query.channelId as string) || CHANNEL_ID;
   if (!cId) {
     return res.json(FALLBACK_VIDEOS.filter(v => v.type === "live"));
@@ -731,7 +746,7 @@ app.get("/api/youtube-channel-streams", async (req, res) => {
 });
 
 // Playlist API
-app.get("/api/youtube-playlist", async (req, res) => {
+app.get("/api/youtube-playlist", requireAuth("/api/youtube-playlist", 30), async (req: any, res) => {
   const pId = (req.query.playlistId as string) || "";
   if (!pId) {
     return res.json(FALLBACK_VIDEOS.filter(v => v.type === "music").slice(0, 8));
@@ -772,7 +787,7 @@ app.get("/api/youtube-playlist", async (req, res) => {
 });
 
 // Related API
-app.get("/api/youtube-related", async (req, res) => {
+app.get("/api/youtube-related", requireAuth("/api/youtube-related", 30), async (req: any, res) => {
   const vId = (req.query.videoId as string) || "";
   if (!vId) {
     const randomIdx = Math.floor(Math.random() * FALLBACK_VIDEOS.length);
@@ -871,7 +886,7 @@ async function generateGeminiTextWithResilience(
   return "";
 }
 
-app.post("/api/ai/theology", async (req, res) => {
+app.post("/api/ai/theology", requireAuth("/api/ai/theology", 20), async (req: any, res) => {
   const payload: TheologyRequest = req.body || {};
   try {
     const ai = await getGeminiModel();
@@ -897,7 +912,7 @@ app.post("/api/ai/theology", async (req, res) => {
   res.json({ result: fallback, source: "curated-theology" });
 });
 
-app.post("/api/ai/chat", async (req, res) => {
+app.post("/api/ai/chat", requireAuth("/api/ai/chat", 20), async (req: any, res) => {
   const { messages = [] } = req.body || {};
   try {
     const ai = await getGeminiModel();
@@ -963,7 +978,7 @@ function pcmToWav(pcmData: Buffer, sampleRate: number = 24000, numChannels: numb
 }
 
 // Text-to-Speech endpoint with mature, deep, warm, authoritative voice profile (J.A.R.V.I.S Orus + Gemini TTS)
-app.post("/api/ai/tts", async (req, res) => {
+app.post("/api/ai/tts", requireAuth("/api/ai/tts", 30), async (req: any, res) => {
   const { text, voice = "Orus" } = req.body || {};
   if (!text || typeof text !== "string" || !text.trim()) {
     return res.status(400).json({ error: "Text is required for speech synthesis" });
@@ -984,9 +999,7 @@ app.post("/api/ai/tts", async (req, res) => {
       const validVoices = ["Orus", "Puck", "Charon", "Fenrir", "Aoede", "Kore", "Zephyr"];
       const selectedVoice = validVoices.includes(voice) ? voice : "Orus";
       const voiceDirective =
-        `Leia o texto a seguir em português do Brasil com voz humana natural, fluida e expressiva, ` +
-        `com entonação vocal realista, dinâmica de leitura, respiração e pausas suaves na pontuação, ` +
-        `sem soar robótico ou apressado:\n\n${cleanText}`;
+        `Leia em português do Brasil, com voz natural e expressiva:\n\n${cleanText}`;
 
       const ttsModels = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
       for (const modelName of ttsModels) {
@@ -1045,40 +1058,22 @@ app.post("/api/ai/tts", async (req, res) => {
 // Web Push Notifications & Lock-Screen Alerts
 // ==========================================
 
-const DEFAULT_VAPID_PUBLIC = "BPbRor91QiLQ8Me8Kcr9YZd2eeAfHyn4jx7ZD-D8sMhAxwj8AsjxAYAeQkBeDvm3ZjIWbcLp66AWWM3ZddZbxCo";
-const DEFAULT_VAPID_PRIVATE = "0uxQHwVn6kJ-2tYzXCzOA4Kd4aXd3hS_3fcrLV3vmqk";
+// VAPID keys come only from the environment (rotated in v2.0; the old
+// hardcoded pair was removed from the code and must be considered exposed).
+const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || "").trim().replace(/[\r\n\s]+/g, "");
+const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || "").trim().replace(/[\r\n\s]+/g, "");
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || "mailto:contato@frutosdoespirito.app";
+const pushEnabled = Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
 
-// Normalize and sanitize keys (strip whitespace, newlines, etc.)
-let rawPub = (process.env.VAPID_PUBLIC_KEY || "").trim().replace(/[\r\n\s]+/g, "");
-let rawPriv = (process.env.VAPID_PRIVATE_KEY || "").trim().replace(/[\r\n\s]+/g, "");
-
-// If missing or invalid length, fallback to pre-verified pair
-if (!rawPub || rawPub.length < 60) rawPub = DEFAULT_VAPID_PUBLIC;
-if (!rawPriv || rawPriv.length < 30) rawPriv = DEFAULT_VAPID_PRIVATE;
-
-const VAPID_PUBLIC_KEY = rawPub;
-const VAPID_PRIVATE_KEY = rawPriv;
-const VAPID_SUBJECT = "mailto:contato@frutosdoespírito.app";
-
-try {
-  webpush.setVapidDetails(
-    VAPID_SUBJECT,
-    VAPID_PUBLIC_KEY,
-    VAPID_PRIVATE_KEY
-  );
-  console.log("[WebPush] VAPID details set successfully");
-} catch (err) {
-  console.warn("[WebPush] VAPID custom init warning, applying verified fallback:", err instanceof Error ? err.message : err);
+if (pushEnabled) {
   try {
-    webpush.setVapidDetails(
-      VAPID_SUBJECT,
-      DEFAULT_VAPID_PUBLIC,
-      DEFAULT_VAPID_PRIVATE
-    );
-    console.log("[WebPush] VAPID fallback verified successfully");
-  } catch (fallbackErr) {
-    console.error("[WebPush] Critical VAPID fallback error:", fallbackErr);
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    console.log("[WebPush] VAPID details set successfully");
+  } catch (err) {
+    console.error("[WebPush] Invalid VAPID keys in environment:", err instanceof Error ? err.message : err);
   }
+} else {
+  console.warn("[WebPush] VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY not configured; push disabled.");
 }
 
 interface PushSubRecord {
@@ -1134,7 +1129,7 @@ app.get("/api/notifications/vapid-public-key", (req, res) => {
 });
 
 // Register or update push subscription for a user
-app.post("/api/notifications/subscribe", (req, res) => {
+app.post("/api/notifications/subscribe", requireAuth("/api/notifications/subscribe", 20), (req: any, res) => {
   const { userId, subscription } = req.body || {};
   if (!subscription || !subscription.endpoint) {
     return res.status(400).json({ error: "Invalid subscription payload" });
@@ -1142,7 +1137,7 @@ app.post("/api/notifications/subscribe", (req, res) => {
 
   subscriptionsMap.set(subscription.endpoint, {
     endpoint: subscription.endpoint,
-    userId: userId || "guest",
+    userId: req.authUser.uid,
     subscription,
     updatedAt: Date.now()
   });
@@ -1156,9 +1151,10 @@ app.post("/api/notifications/subscribe", (req, res) => {
 });
 
 // Remove a push subscription
-app.post("/api/notifications/unsubscribe", (req, res) => {
+app.post("/api/notifications/unsubscribe", requireAuth("/api/notifications/unsubscribe", 20), (req: any, res) => {
   const { endpoint } = req.body || {};
-  if (endpoint && subscriptionsMap.has(endpoint)) {
+  const existing = endpoint ? subscriptionsMap.get(endpoint) : undefined;
+  if (existing && (existing.userId === req.authUser.uid || req.authUser.email === ADMIN_EMAIL)) {
     subscriptionsMap.delete(endpoint);
     savePushSubscriptions();
   }
@@ -1166,7 +1162,7 @@ app.post("/api/notifications/unsubscribe", (req, res) => {
 });
 
 // Send Push Notification (Supports lock-screen delay test & real-time messaging)
-app.post("/api/notifications/send-push", async (req, res) => {
+app.post("/api/notifications/send-push", requireAuth("/api/notifications/send-push", 30), async (req: any, res) => {
   const {
     recipientUid,
     senderUid,
@@ -1180,6 +1176,17 @@ app.post("/api/notifications/send-push", async (req, res) => {
     delaySeconds = 0,
     subscriptions: providedSubscriptions = []
   } = req.body || {};
+
+  if (!pushEnabled) {
+    return res.status(503).json({ error: "Push não configurado no servidor." });
+  }
+  const isAdminSender = req.authUser.email === ADMIN_EMAIL;
+  if (recipientUid === "all" && !isAdminSender) {
+    return res.status(403).json({ error: "Apenas a administração pode enviar para todos." });
+  }
+  if (senderUid && senderUid !== req.authUser.uid && !isAdminSender) {
+    return res.status(403).json({ error: "Remetente inválido." });
+  }
 
   const safeIcon = (typeof icon === "string" && !icon.startsWith("data:") && !icon.endsWith(".svg"))
     ? icon

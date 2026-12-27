@@ -1,3 +1,4 @@
+import { authHeaders } from '../lib/apiAuth';
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 const CHANNEL_ID = import.meta.env.VITE_YOUTUBE_CHANNEL_ID || '@ministeriofrutodoespirito9132';
 
@@ -260,7 +261,7 @@ export const MOCK_VIDEOS: YouTubeVideo[] = [
 
 export async function checkChannelLive(channelId: string = CHANNEL_ID || ''): Promise<YouTubeVideo[] | null> {
   try {
-    const response = await fetch(`/api/youtube-live?channelId=${encodeURIComponent(channelId)}`);
+    const response = await fetch(`/api/youtube-live?channelId=${encodeURIComponent(channelId)}`, { headers: await authHeaders() });
     if (response.ok) {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
@@ -276,7 +277,7 @@ export async function checkChannelLive(channelId: string = CHANNEL_ID || ''): Pr
 
 export async function fetchChannelStreams(channelId: string = CHANNEL_ID || ''): Promise<YouTubeVideo[]> {
   try {
-    const response = await fetch(`/api/youtube-channel-streams?channelId=${encodeURIComponent(channelId)}`);
+    const response = await fetch(`/api/youtube-channel-streams?channelId=${encodeURIComponent(channelId)}`, { headers: await authHeaders() });
     if (response.ok) {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
@@ -293,7 +294,7 @@ export async function fetchChannelStreams(channelId: string = CHANNEL_ID || ''):
 
 export async function fetchVideosFromPlaylist(playlistId: string): Promise<YouTubeVideo[]> {
   try {
-    const response = await fetch(`/api/youtube-playlist?playlistId=${encodeURIComponent(playlistId)}`);
+    const response = await fetch(`/api/youtube-playlist?playlistId=${encodeURIComponent(playlistId)}`, { headers: await authHeaders() });
     if (response.ok) {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
@@ -309,7 +310,7 @@ export async function fetchVideosFromPlaylist(playlistId: string): Promise<YouTu
 
 export async function fetchRelatedVideo(videoId: string): Promise<YouTubeVideo | null> {
   try {
-    const response = await fetch(`/api/youtube-related?videoId=${encodeURIComponent(videoId)}`);
+    const response = await fetch(`/api/youtube-related?videoId=${encodeURIComponent(videoId)}`, { headers: await authHeaders() });
     if (response.ok) {
       const data = await response.json();
       if (data && typeof data === 'object' && data.id) {
@@ -342,7 +343,7 @@ export async function searchGospelContent(query: string): Promise<YouTubeVideo[]
   // Attempt to search using our new server API which contains automated scraper fallback!
   let apiVideos: YouTubeVideo[] = [];
   try {
-    const response = await fetch(`/api/youtube-search?q=${encodeURIComponent(query)}`);
+    const response = await fetch(`/api/youtube-search?q=${encodeURIComponent(query)}`, { headers: await authHeaders() });
     if (response.ok) {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {

@@ -23,6 +23,10 @@
       "dest": "api/ai/chat.ts"
     },
     {
+      "src": "/api/ai/tts",
+      "dest": "api/ai/tts.ts"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "api/index.ts"
     },
@@ -32,6 +36,29 @@
     {
       "src": "/(.*)",
       "dest": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self), geolocation=()"
+        }
+      ]
     }
   ]
 }

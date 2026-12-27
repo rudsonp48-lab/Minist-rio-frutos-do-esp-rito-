@@ -1,3 +1,4 @@
+import { ADMIN_EMAIL } from '../../lib/admin';
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Heart, 
@@ -51,7 +52,7 @@ export default function InstagramPostCard({
 }: InstagramPostCardProps) {
   const currentUser = auth.currentUser;
   const isOwner = currentUser?.uid === post.userId;
-  const isAdmin = currentUser?.email === 'rudson.p48@gmail.com';
+  const isAdmin = currentUser?.email === ADMIN_EMAIL;
   const isLiked = currentUser ? (post.likes || []).includes(currentUser.uid) : false;
 
   const [likesList, setLikesList] = useState<string[]>(post.likes || []);
@@ -161,7 +162,7 @@ export default function InstagramPostCard({
       userId: currentUser.uid,
       userName: currentUser.displayName || currentUser.email?.split('@')[0] || 'Membro',
       userPhoto: currentUser.photoURL || '',
-      userRole: currentUser.email === 'rudson.p48@gmail.com' ? 'Pastor / Administrador' : 'Membro',
+      userRole: currentUser.email === ADMIN_EMAIL ? 'Pastor / Administrador' : 'Membro',
       text: textToSend,
       createdAt: serverTimestamp(),
       createdAtIso: new Date().toISOString()

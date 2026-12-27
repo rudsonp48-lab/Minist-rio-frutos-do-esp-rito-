@@ -1,3 +1,4 @@
+import { authHeaders } from '../lib/apiAuth';
 import { db, auth } from '../lib/firebase';
 import { 
   collection, 
@@ -120,6 +121,18 @@ export async function subscribeToPushService(userId?: string): Promise<boolean> 
     if (!publicKey) return false;
 
     let sub = await reg.pushManager.getSubscription();
+    // If the server VAPID key rotated (v2.0), the old subscription is dead:
+    // drop it and subscribe again with the new key.
+    if (sub) {
+      const existingKey = sub.options?.applicationServerKey
+        ? btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey as ArrayBuffer)))
+            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        : '';
+      if (existingKey && existingKey !== publicKey.replace(/=+$/, '')) {
+        try { await sub.unsubscribe(); } catch {}
+        sub = null;
+      }
+    }
     if (!sub) {
       const appKey = urlB64ToUint8Array(publicKey);
       sub = await reg.pushManager.subscribe({
@@ -134,7 +147,7 @@ export async function subscribeToPushService(userId?: string): Promise<boolean> 
       // 1. Sync with backend memory + JSON storage
       await fetch('/api/notifications/subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({
           userId: activeUserId,
           subscription: sub.toJSON()
@@ -268,7 +281,7 @@ export async function sendPushNotificationToServer(params: {
 
     const res = await fetch('/api/notifications/send-push', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({
         recipientUid: params.recipientUid,
         senderUid: activeSenderUid,
@@ -325,10 +338,10 @@ export async function testLockScreenNotification(delaySeconds = 5): Promise<{ su
   try {
     const res = await fetch('/api/notifications/send-push', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({
         recipientUid: targetId,
-        senderUid: 'system',
+        senderUid: auth.currentUser?.uid || 'system',
         title: '🕊️ Ministério Frutos do Espírito',
         body: 'Notificação com tela bloqueada recebida com sucesso! Toque para abrir.',
         icon: '/icon.svg',

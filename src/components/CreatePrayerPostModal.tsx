@@ -1,3 +1,6 @@
+import { showToast } from '../lib/toast';
+import { uploadMediaIfNeeded, uploadMediaListIfNeeded } from '../services/mediaUpload';
+import { ADMIN_EMAIL } from '../lib/admin';
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, 
@@ -108,7 +111,7 @@ export default function CreatePrayerPostModal({
       setPhotosList(prev => [...prev, ...compressedPhotos]);
     } catch (err) {
       console.error('Error processing uploaded photos:', err);
-      alert('Não foi possível processar as fotos selecionadas. Tente novamente.');
+      showToast('Não foi possível processar as fotos selecionadas. Tente novamente.');
     } finally {
       setIsProcessingPhotos(false);
       if (photoFileInputRef.current) {
@@ -158,7 +161,7 @@ export default function CreatePrayerPostModal({
       }, 1000);
     } catch (err) {
       console.error('Microphone error:', err);
-      alert('Permissão de microfone não concedida. Por favor, permita o acesso ao áudio no navegador.');
+      showToast('Permissão de microfone não concedida. Por favor, permita o acesso ao áudio no navegador.');
     }
   };
 
@@ -189,12 +192,12 @@ export default function CreatePrayerPostModal({
     e.preventDefault();
     const currentUser = auth.currentUser;
     if (!currentUser) {
-      alert('Faça login para publicar no feed da igreja.');
+      showToast('Faça login para publicar no feed da igreja.');
       return;
     }
 
     if (!content.trim() && !recordedAudio && photosList.length === 0 && !videoUrl && !videoFileInput) {
-      alert('Por favor, escreva um relato, adicione fotos/vídeos ou grave um áudio.');
+      showToast('Por favor, escreva um relato, adicione fotos/vídeos ou grave um áudio.');
       return;
     }
 
@@ -227,10 +230,16 @@ export default function CreatePrayerPostModal({
         console.debug('User profile doc fetch notice:', err);
       }
 
+      const uploadedPhotos = await uploadMediaListIfNeeded(photosList, 'posts');
+      const uploadedVideoUrl = await uploadMediaIfNeeded(finalVideoUrl, 'posts');
+      const uploadedAudioUrl = recordedAudio
+        ? await uploadMediaIfNeeded(recordedAudio.dataUrl, 'posts-audio')
+        : '';
+
       await addDoc(collection(db, 'prayers'), {
         userId: currentUser.uid,
         userName: authorName,
-        userRole: currentUser.email === 'rudson.p48@gmail.com' ? 'Administrador' : authorMinistry,
+        userRole: currentUser.email === ADMIN_EMAIL ? 'Administrador' : authorMinistry,
         userPhoto: authorPhoto,
         title: title.trim() || content.trim().slice(0, 45) + (content.length > 45 ? '...' : ''),
         content: content.trim() || 'Confira a publicação e fotos/vídeos acima! 🙌',
@@ -240,11 +249,11 @@ export default function CreatePrayerPostModal({
         isAnonymous: isAnonymous && category !== 'culto' && category !== 'noticia',
         likes: [],
         commentsCount: 0,
-        imageUrl: photosList.length > 0 ? photosList[0] : '',
-        imageUrls: photosList,
-        videoUrl: finalVideoUrl,
+        imageUrl: uploadedPhotos.length > 0 ? uploadedPhotos[0] : '',
+        imageUrls: uploadedPhotos,
+        videoUrl: uploadedVideoUrl,
         videoType: isYt ? 'youtube' : finalVideoUrl ? 'file' : undefined,
-        audioUrl: recordedAudio ? recordedAudio.dataUrl : '',
+        audioUrl: uploadedAudioUrl,
         audioDuration: recordedAudio ? recordedAudio.durationSeconds : 0,
         answered: category === 'agradecimento',
         testimony: category === 'agradecimento' ? content.trim() : '',
@@ -269,7 +278,7 @@ export default function CreatePrayerPostModal({
       }, 1200);
     } catch (err) {
       console.error('Error creating post:', err);
-      alert('Erro ao publicar post. Tente novamente.');
+      showToast('Erro ao publicar post. Tente novamente.');
     } finally {
       setIsSubmitting(false);
     }

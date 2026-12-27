@@ -1,3 +1,5 @@
+import { uploadMediaIfNeeded } from './mediaUpload';
+import { ADMIN_EMAIL } from '../lib/admin';
 import { db, auth } from '../lib/firebase';
 import { 
   collection, 
@@ -105,7 +107,6 @@ export interface SocialPost {
 }
 
 const STORY_TTL_MS = 24 * 60 * 60 * 1000;
-const ADMIN_EMAIL = 'rudson.p48@gmail.com';
 const deletingExpiredStoryIds = new Set<string>();
 
 function getStoryCreatedMs(story: Partial<UserStory>): number {
@@ -263,7 +264,7 @@ export async function createStory(params: {
     userName: user.displayName || user.email?.split('@')[0] || 'Membro',
     userPhoto: user.photoURL || '',
     userRole: user.email === ADMIN_EMAIL ? 'Pastor / Administrador' : 'Membro da Igreja',
-    mediaUrl: params.mediaUrl,
+    mediaUrl: await uploadMediaIfNeeded(params.mediaUrl, 'stories'),
     mediaType: params.mediaType,
     caption: params.caption || '',
     createdAt: serverTimestamp(),
@@ -359,8 +360,8 @@ export async function createReel(params: {
     userId: user.uid,
     userName: user.displayName || user.email?.split('@')[0] || 'Membro',
     userPhoto: user.photoURL || '',
-    userRole: user.email === 'rudson.p48@gmail.com' ? 'Pastor / Administrador' : 'Membro da Igreja',
-    videoUrl: params.videoUrl,
+    userRole: user.email === ADMIN_EMAIL ? 'Pastor / Administrador' : 'Membro da Igreja',
+    videoUrl: await uploadMediaIfNeeded(params.videoUrl, 'reels'),
     videoThumbnail: params.videoThumbnail || '',
     caption: params.caption,
     musicTitle: params.musicTitle || 'Louvor & Adoração Oficial',
@@ -384,7 +385,7 @@ export async function createReel(params: {
       title: '🎬 Novo Reel Publicado',
       content: params.caption,
       category: 'video',
-      videoUrl: params.videoUrl,
+      videoUrl: reelData.videoUrl,
       videoType: 'file',
       tags: params.tags || ['#Reels'],
       likes: [],

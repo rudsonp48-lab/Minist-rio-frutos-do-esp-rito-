@@ -1,5 +1,5 @@
 // Service Worker for App Frutos do Espírito - Push Notifications, Background Calls & Offline Cache
-const CACHE_NAME = 'frutos-app-v4';
+const CACHE_NAME = 'frutos-app-v2-0-0';
 const OFFLINE_SHELL = ['/', '/index.html', '/manifest.json', '/church_logo.png', '/church_logo_transparent.png'];
 
 self.addEventListener('install', (event) => {

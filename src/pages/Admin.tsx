@@ -1,3 +1,5 @@
+import { showToast } from '../lib/toast';
+import { ADMIN_EMAIL } from '../lib/admin';
 import { useState, useEffect, useRef } from 'react';
 import { 
   Users, Calendar, Radio, Settings, Search, Plus, 
@@ -14,7 +16,6 @@ import { DEFAULT_BANNERS } from '../lib/data';
 import { DEFAULT_DRIVE_COURSES_URL } from '../services/courseService';
 import { Link } from 'react-router-dom';
 
-const ADMIN_EMAIL = 'rudson.p48@gmail.com';
 
 export default function Admin() {
   const [activeMenu, setActiveMenu] = useState('dashboard');
@@ -49,11 +50,11 @@ export default function Admin() {
         role: 'admin',
         updatedAt: serverTimestamp()
       });
-      alert(`O email ${adminEmailInput} foi promovido a administrador! Ele terá acesso no próximo login.`);
+      showToast(`O email ${adminEmailInput} foi promovido a administrador! Ele terá acesso no próximo login.`);
       setAdminEmailInput('');
     } catch (e) {
       console.error(e);
-      alert("Erro ao adicionar admin.");
+      showToast("Erro ao adicionar admin.");
     }
   };
 
@@ -224,7 +225,7 @@ export default function Admin() {
         const base64Image = await compressImage(file);
         setNewItem({ ...newItem, url: base64Image, image: base64Image });
       } catch (err) {
-        alert("Erro no upload");
+        showToast("Erro no upload");
       } finally {
         setIsSaving(false);
       }
@@ -233,7 +234,7 @@ export default function Admin() {
 
   const handleAddContent = async () => {
     if (!newItem.image && !newItem.url) {
-      alert("Selecione uma imagem primeiro!");
+      showToast("Selecione uma imagem primeiro!");
       return;
     }
     setIsSaving(true);
@@ -258,7 +259,7 @@ export default function Admin() {
       await setDoc(newDocRef, payload);
       setNewItem({});
     } catch (err) {
-      alert("Erro ao salvar");
+      showToast("Erro ao salvar");
     } finally {
       setIsSaving(false);
     }
@@ -268,10 +269,10 @@ export default function Admin() {
     setIsSaving(true);
     try {
       await setDoc(doc(db, 'app_config', 'main'), config, { merge: true });
-      alert("Configurações Atualizadas");
+      showToast("Configurações Atualizadas");
     } catch (err: any) {
       console.error(err);
-      alert("Erro ao salvar: " + (err.message || 'Erro desconhecido. Verifique as permissões.'));
+      showToast("Erro ao salvar: " + (err.message || 'Erro desconhecido. Verifique as permissões.'));
     } finally {
       setIsSaving(false);
     }
@@ -281,7 +282,7 @@ export default function Admin() {
     if (!confirm("Remover permanentemente?")) return;
     try {
       if (activeMenu === 'users') {
-        alert("Exclusão de usuários deve ser feita diretamente no Firebase console para segurança estrutural.");
+        showToast("Exclusão de usuários deve ser feita diretamente no Firebase console para segurança estrutural.");
         return;
       }
       await deleteDoc(doc(db, activeMenu, id));
@@ -294,14 +295,14 @@ export default function Admin() {
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         await deleteDoc(docRef);
-        alert("Privilégios administrativos removidos.");
+        showToast("Privilégios administrativos removidos.");
       } else {
         await setDoc(docRef, { role: 'admin', updatedAt: serverTimestamp() });
-        alert("Privilégios administrativos concedidos com sucesso!");
+        showToast("Privilégios administrativos concedidos com sucesso!");
       }
     } catch (e) {
       console.error(e);
-      alert("Erro ao alterar privilégios. Verifique as permissões de acesso.");
+      showToast("Erro ao alterar privilégios. Verifique as permissões de acesso.");
     }
   };
 
@@ -314,7 +315,7 @@ export default function Admin() {
         setConfig(prev => ({ ...prev, logoUrl: base64Image }));
       } catch (err) {
         console.error("Failed to upload logo", err);
-        alert("Erro no upload da logo");
+        showToast("Erro no upload da logo");
       } finally {
         setIsSaving(false);
       }

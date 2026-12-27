@@ -1,3 +1,4 @@
+import { showToast } from '../lib/toast';
 import { useState, useEffect, useRef } from 'react';
 import { Play, Radio, Mic, Tv, ChevronRight, Volume2, Volume1, Share2, Heart, Search, ChevronLeft, LayoutGrid, RadioTower, ListPlus, ListVideo, SkipForward, SkipBack, X, Clock, ChevronDown, MoreHorizontal, Shuffle, Pause, Repeat, Cast, List, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -32,7 +33,7 @@ export default function Media() {
   const startVoiceSearch = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("A pesquisa por voz não é suportada neste navegador.");
+      showToast("A pesquisa por voz não é suportada neste navegador.");
       return;
     }
 

@@ -1,3 +1,5 @@
+import { uploadMediaIfNeeded } from './mediaUpload';
+import { ADMIN_EMAIL } from '../lib/admin';
 import { db, auth } from '../lib/firebase';
 import { 
   collection, 
@@ -243,10 +245,14 @@ export async function sendChatMessage(params: {
     senderId: currentUser.uid,
     senderName: currentUser.displayName || currentUser.email?.split('@')[0] || 'Irmão em Cristo',
     senderPhoto: senderPhotoUrl,
-    senderRole: currentUser.email === 'rudson.p48@gmail.com' ? 'Administrador' : 'Membro',
+    senderRole: currentUser.email === ADMIN_EMAIL ? 'Administrador' : 'Membro',
     text: params.text.trim(),
-    imageUrl: params.imageUrl || null,
-    audioUrl: params.audioUrl || null,
+    imageUrl: params.imageUrl
+      ? await uploadMediaIfNeeded(params.imageUrl, 'chat-photos')
+      : null,
+    audioUrl: params.audioUrl
+      ? await uploadMediaIfNeeded(params.audioUrl, 'chat-audio')
+      : null,
     audioDuration: params.audioDuration || null,
     bibleVerse: params.bibleVerse || null,
     replyTo: params.replyTo || null,

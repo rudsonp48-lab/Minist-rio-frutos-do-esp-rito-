@@ -1,3 +1,4 @@
+import { showToast } from './toast';
 import { createContext, useContext, useState, useRef, useEffect } from 'react';
 import { YouTubeVideo } from '../services/youtube';
 import { auth, db } from './firebase';
@@ -69,7 +70,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const toggleLike = async (video: YouTubeVideo) => {
     if (!auth.currentUser) {
-      alert("Faça login para salvar em sua playlist!");
+      showToast("Faça login para salvar em sua playlist!");
       return;
     }
     const exists = likedSongs.find(v => v.id === video.id);

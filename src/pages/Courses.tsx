@@ -1,3 +1,5 @@
+import { showToast } from '../lib/toast';
+import { ADMIN_EMAIL } from '../lib/admin';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -93,7 +95,7 @@ export default function Courses() {
     });
 
     if (currentUser) {
-      if (currentUser.email === 'rudson.p48@gmail.com') {
+      if (currentUser.email === ADMIN_EMAIL) {
         setIsAdmin(true);
       } else {
         getDoc(doc(db, 'admins', currentUser.uid))
@@ -356,7 +358,7 @@ export default function Courses() {
     }
     try {
       await navigator.clipboard.writeText(text);
-      alert('Dados do certificado copiados para compartilhar!');
+      showToast('Dados do certificado copiados para compartilhar!');
     } catch {}
   };
 

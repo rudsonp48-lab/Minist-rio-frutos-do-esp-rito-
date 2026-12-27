@@ -1,3 +1,4 @@
+import { authHeaders } from '../lib/apiAuth';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { usePlayer } from '../lib/PlayerContext';
@@ -229,7 +230,7 @@ export default function GlobalPlayer() {
           .replace(/\[.*\]/g, '') // remove bracketed text
           .trim();
         
-        const response = await fetch(`/api/youtube-search?q=${encodeURIComponent(cleanTitle + " playback")}`);
+        const response = await fetch(`/api/youtube-search?q=${encodeURIComponent(cleanTitle + " playback")}`, { headers: await authHeaders() });
         if (response.ok) {
           const data = await response.json();
           if (Array.isArray(data) && data.length > 0) {
@@ -484,7 +485,18 @@ export default function GlobalPlayer() {
                 <span className="text-xs text-white/90 font-medium font-sans mt-0.5 drop-shadow-md">Frutos do Espírito Mídia</span>
               </div>
               <button 
-                onClick={() => alert("Opções do player em desenvolvimento!")}
+                onClick={async () => {
+                  const shareData = {
+                    title: selectedVideo?.title || 'Ministério Frutos do Espírito',
+                    text: `Ouça no aplicativo Frutos do Espírito: ${selectedVideo?.title || ''}`,
+                    url: window.location.origin + '/media',
+                  };
+                  try {
+                    if (navigator.share) await navigator.share(shareData);
+                    else await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+                  } catch {}
+                }}
+                title="Compartilhar"
                 className="w-10 h-10 flex items-center justify-center p-2 -mr-2 text-white/90 hover:text-white active:scale-90 transition-all drop-shadow-md"
               >
                 <MoreHorizontal className="w-6 h-6" />
@@ -651,7 +663,8 @@ export default function GlobalPlayer() {
                     </div>
                   </button>
                   <button 
-                    onClick={() => alert("Procurando dispositivos para transmitir (Chromecast/AirPlay)...")}
+                    onClick={() => setIsMuted(!isMuted)}
+                    title={isMuted ? 'Ativar som' : 'Silenciar'}
                     className="flex flex-col items-center gap-1.5 p-2 active:scale-95 transition-all text-white/50 hover:text-white/80"
                   >
                     <div className="p-2 rounded-full transition-colors">

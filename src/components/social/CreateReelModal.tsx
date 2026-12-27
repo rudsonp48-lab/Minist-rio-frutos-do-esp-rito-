@@ -1,3 +1,4 @@
+import { showToast } from '../../lib/toast';
 import React, { useState, useRef } from 'react';
 import { X, Film, UploadCloud, Send, Music, Tag, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -86,7 +87,7 @@ export default function CreateReelModal({
       onClose();
     } catch (err) {
       console.error('Error creating reel:', err);
-      alert('Erro ao publicar Reel. Verifique o vídeo e tente novamente.');
+      showToast('Erro ao publicar Reel. Verifique o vídeo e tente novamente.');
     } finally {
       setIsSubmitting(false);
     }

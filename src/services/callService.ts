@@ -1,3 +1,4 @@
+import { ADMIN_EMAIL } from '../lib/admin';
 import { db, auth } from '../lib/firebase';
 import { 
   collection, 
@@ -456,7 +457,7 @@ export async function createCallRoom(params: {
     uid: user.uid,
     name: user.displayName || user.email?.split('@')[0] || 'Irmão(ã)',
     photoURL: cachedPhoto || user.photoURL || '',
-    role: user.email === 'rudson.p48@gmail.com' ? 'Pastor / Administrador' : 'Membro',
+    role: user.email === ADMIN_EMAIL ? 'Pastor / Administrador' : 'Membro',
     isVideoEnabled: params.type === 'video',
     isAudioEnabled: true,
     joinedAt: Date.now()

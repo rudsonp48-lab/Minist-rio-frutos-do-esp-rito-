@@ -51,18 +51,21 @@ export default function Sidebar({ user, isAdmin }: SidebarProps) {
   }, [logoUrl]);
 
   const menuItems = [
-    { to: '/', label: 'Home', icon: Home },
+    { to: '/', label: 'Início', icon: Home },
     { to: '/bible', label: 'Bíblia', icon: BookOpen },
-    { to: '/live', label: 'Cultos Ao Vivo', icon: Radio },
-    { to: '/events', label: 'Agenda', icon: Calendar },
     { to: '/social', label: 'Rede Social da Igreja', icon: Users },
-    { to: '/notes', label: 'Bloco de Notas', icon: BookOpen },
-    { to: '/gallery', label: 'Estudos Bíblicos', icon: Map },
-    { to: '/courses', label: 'Cursos & Certificados', icon: GraduationCap },
-    { to: '/devotional', label: 'Devocionais', icon: BookOpen },
-    { to: '/media', label: 'Louvores', icon: Headphones },
-    { to: '/podcast', label: 'Podcast', icon: Radio },
+    { to: '/devotional', label: 'Devocional', icon: BookOpen },
+    { to: '/live', label: 'Cultos Ao Vivo', icon: Radio },
+    { to: '/media', label: 'Mídia e Louvores', icon: Headphones },
+    { to: '/webradio', label: 'Rádio Web', icon: Radio },
+    { to: '/podcast', label: 'Podcast', icon: Headphones },
+    { to: '/events', label: 'Agenda', icon: Calendar },
     { to: '/cells', label: 'Células', icon: Users },
+    { to: '/courses', label: 'Cursos & Certificados', icon: GraduationCap },
+    { to: '/gallery', label: 'Galeria', icon: Map },
+    { to: '/notes', label: 'Bloco de Notas', icon: BookOpen },
+    { to: '/give', label: 'Dízimos e Ofertas', icon: Heart },
+    { to: '/volunteer', label: 'Voluntariado', icon: Heart },
   ];
 
   const bottomItems = [

@@ -1,3 +1,4 @@
+import { authHeaders } from './apiAuth';
 // Devotional & Theological Audio Engine: Voz Humanizada, Expressiva e Fundo Harmônico Celestial
 // Baseado no Perfil Vocal: Voz Masculina Madura e Profunda (50-65 anos, calorosa, experiente, autoridade acolhedora)
 
@@ -284,7 +285,7 @@ class DevotionalAudioEngine {
         const timeout = window.setTimeout(() => controller.abort(), 20000);
         const res = await fetch('/api/ai/tts', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
           body: JSON.stringify({ text, voice: geminiVoice }),
           signal: controller.signal,
         });

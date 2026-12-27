@@ -5,6 +5,8 @@ import { auth, db } from './lib/firebase';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { ThemeProvider } from './lib/ThemeContext';
 import { startPresenceHeartbeat } from './services/presenceService';
+import { ADMIN_EMAIL } from './lib/admin';
+import ToastHost from './components/ToastHost';
 
 // Lazy-loaded Pages (reduces initial 4G bundle size significantly)
 const Home = lazy(() => import('./pages/Home'));
@@ -109,7 +111,7 @@ export default function App() {
             console.debug("[Auth] Background user sync failed:", err);
           }
 
-          if (currentUser.email === 'rudson.p48@gmail.com') {
+          if (currentUser.email === ADMIN_EMAIL) {
             setIsAdmin(true);
           } else {
             try {
@@ -144,11 +146,21 @@ export default function App() {
   }, []);
 
   if (!user) {
+    // Remember deep links (notifications, WhatsApp shares) so the user lands
+    // on the intended page right after logging in.
+    if (window.location.pathname !== '/') {
+      sessionStorage.setItem(
+        'post_login_redirect',
+        window.location.pathname + window.location.search
+      );
+    }
     return (
       <ThemeProvider>
         <Router>
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
+              {/* Public: anyone can verify a course certificate */}
+              <Route path="/validar-certificado" element={<ValidateCertificate />} />
               <Route path="/*" element={<Login />} />
             </Routes>
           </Suspense>
@@ -180,6 +192,18 @@ function AppContent({ user, isAdmin }: { user: User | null, isAdmin: boolean }) 
   const location = useLocation();
   const navigate = useNavigate();
   const { churchName } = useTheme();
+
+  // After login, return to the deep link the user originally opened
+  useEffect(() => {
+    const target = sessionStorage.getItem('post_login_redirect');
+    if (target && target !== '/' && location.pathname === '/') {
+      sessionStorage.removeItem('post_login_redirect');
+      navigate(target, { replace: true });
+    } else if (target) {
+      sessionStorage.removeItem('post_login_redirect');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Handle Service Worker notification click navigation without full page reload
   useEffect(() => {
@@ -230,6 +254,7 @@ function AppContent({ user, isAdmin }: { user: User | null, isAdmin: boolean }) 
         <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-purple-600/10 blur-[120px] rounded-full mix-blend-screen animate-[pulse_8s_ease-in-out_infinite]" />
         <div className="absolute bottom-[-10%] right-[-10%] w-[60vw] h-[60vw] bg-blue-600/10 blur-[120px] rounded-full mix-blend-screen animate-[pulse_10s_ease-in-out_infinite_2s]" />
       </div>
+      <ToastHost />
       <Sidebar isAdmin={isAdmin} user={user} />
       <TopBar />
       <TopNotificationBanner />
@@ -254,7 +279,7 @@ function AppContent({ user, isAdmin }: { user: User | null, isAdmin: boolean }) 
             <Route path="/gallery" element={<PageWrapper><Gallery /></PageWrapper>} />
             <Route path="/notes" element={<PageWrapper><Notes /></PageWrapper>} />
             <Route path="/social" element={<PageWrapper><Prayers /></PageWrapper>} />
-            <Route path="/prayers" element={<PageWrapper><Prayers /></PageWrapper>} />
+            <Route path="/prayers" element={<Navigate to="/social" replace />} />
             <Route path="/chat" element={<LegacyChatRedirect />} />
             <Route path="/podcast" element={<PageWrapper><Podcast /></PageWrapper>} />
             <Route path="/webradio" element={<PageWrapper><WebRadio /></PageWrapper>} />

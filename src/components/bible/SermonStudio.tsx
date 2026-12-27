@@ -1,3 +1,4 @@
+import { authHeaders } from '../../lib/apiAuth';
 import { useState, useEffect } from 'react';
 import {
   Scroll,
@@ -284,7 +285,7 @@ export default function SermonStudio({
 
       const res = await fetch('/api/ai/theology', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({
           mode: 'sermon',
           prompt,
@@ -380,7 +381,7 @@ export default function SermonStudio({
 
       const res = await fetch('/api/ai/theology', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({
           mode: 'exegesis',
           prompt,

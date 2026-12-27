@@ -1,3 +1,4 @@
+import { ADMIN_EMAIL } from '../lib/admin';
 import { db, auth } from '../lib/firebase';
 import { 
   collection, 
@@ -247,7 +248,7 @@ export function subscribeToActiveUsers(callback: (users: ActiveUser[]) => void) 
           isOnline: data.isOnline !== undefined ? data.isOnline : true,
           lastSeen: data.lastSeen,
           statusMessage: data.statusMessage || 'Em comunhão no aplicativo',
-          role: data.role || (data.email === 'rudson.p48@gmail.com' ? 'Administrador' : 'Membro'),
+          role: data.role || (data.email === ADMIN_EMAIL ? 'Administrador' : 'Membro'),
           level: data.level || 1,
           xp: data.xp || 100,
           currentActivity: data.currentActivity || 'fellowship'
@@ -273,7 +274,7 @@ export function subscribeToActiveUsers(callback: (users: ActiveUser[]) => void) 
           photoURL: photo,
           isOnline: true,
           statusMessage: 'Online agora',
-          role: currentUser.email === 'rudson.p48@gmail.com' ? 'Administrador' : 'Membro',
+          role: currentUser.email === ADMIN_EMAIL ? 'Administrador' : 'Membro',
           level: 1,
           xp: 100,
           currentActivity: 'fellowship'
@@ -305,7 +306,7 @@ export function subscribeToActiveUsers(callback: (users: ActiveUser[]) => void) 
         photoURL: u.photoURL || '',
         isOnline: true,
         statusMessage: 'Online',
-        role: u.email === 'rudson.p48@gmail.com' ? 'Administrador' : 'Membro',
+        role: u.email === ADMIN_EMAIL ? 'Administrador' : 'Membro',
         level: 1,
         xp: 100,
         currentActivity: 'fellowship'

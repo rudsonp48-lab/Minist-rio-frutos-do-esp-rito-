@@ -1,3 +1,4 @@
+import { authHeaders } from '../lib/apiAuth';
 import { 
   TheologyRequest, 
   TheologyResponse, 
@@ -11,7 +12,7 @@ export async function requestTheologyInsight(payload: TheologyRequest): Promise<
   try {
     const res = await fetch('/api/ai/theology', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify(payload)
     });
 
@@ -33,7 +34,7 @@ export async function sendTheologicalChat(messages: ChatMessage[]): Promise<stri
   try {
     const res = await fetch('/api/ai/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({ messages })
     });
 

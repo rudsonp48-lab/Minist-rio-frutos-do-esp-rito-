@@ -1,3 +1,4 @@
+import { showToast } from '../lib/toast';
 import { useState, useEffect, useRef } from 'react';
 import { Camera, Heart, MessageCircle, Share2, Plus, Loader2, Zap, Globe, Target, ChevronLeft, LayoutGrid, ImagePlus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -126,7 +127,7 @@ export default function Gallery() {
     setIsUploading(true);
     try {
       if (file.type.startsWith('video/')) {
-        alert("Upload de vídeos não é suportado no momento.");
+        showToast("Upload de vídeos não é suportado no momento.");
         return;
       }
       
@@ -150,7 +151,7 @@ export default function Gallery() {
       setShowUploadModal(false);
     } catch (error) {
       console.error("Erro ao fazer upload:", error);
-      alert("Falha no upload.");
+      showToast("Falha no upload.");
     } finally {
       setIsUploading(false);
     }

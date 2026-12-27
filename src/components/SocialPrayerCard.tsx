@@ -1,3 +1,5 @@
+import { showToast } from '../lib/toast';
+import { ADMIN_EMAIL } from '../lib/admin';
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Heart, 
@@ -105,7 +107,7 @@ export default function SocialPrayerCard({
   const currentUser = auth.currentUser;
   const isLiked = currentUser ? (prayer.likes || []).includes(currentUser.uid) : false;
   const isOwner = currentUser?.uid === prayer.userId;
-  const isAdmin = currentUser?.email === 'rudson.p48@gmail.com';
+  const isAdmin = currentUser?.email === ADMIN_EMAIL;
 
   const [likesList, setLikesList] = useState<string[]>(prayer.likes || []);
   const [showComments, setShowComments] = useState(false);
@@ -165,7 +167,7 @@ export default function SocialPrayerCard({
   // Toggle Like / Intercession
   const handleToggleLike = async () => {
     if (!currentUser) {
-      alert('Faça login para curtir e interceder pelos irmãos.');
+      showToast('Faça login para curtir e interceder pelos irmãos.');
       return;
     }
 
@@ -222,7 +224,7 @@ export default function SocialPrayerCard({
       }, 1000);
     } catch (err) {
       console.error('Microphone error:', err);
-      alert('Não foi possível acessar o microfone.');
+      showToast('Não foi possível acessar o microfone.');
     }
   };
 
@@ -264,7 +266,7 @@ export default function SocialPrayerCard({
   const handleSendComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
-      alert('Faça login para comentar nos posts.');
+      showToast('Faça login para comentar nos posts.');
       return;
     }
 

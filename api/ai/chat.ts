@@ -1,22 +1,42 @@
 import { GoogleGenAI } from "@google/genai";
+import { verifyFirebaseIdToken, checkRateLimit } from "../../lib/firebaseAuthVerify.js";
 import { generateContextualTheologyFallback, ChatMessage } from "../../src/services/theologyEngine.js";
 
 export default async function handler(req: any, res: any) {
-  // Support CORS
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
-  );
+  const origin = req.headers?.origin || "";
+  const allowedOrigins = [
+    "https://minist-rio-frutos-do-esp-rito.vercel.app",
+    "http://localhost:3000",
+    "http://localhost:5173",
+  ];
+  if (allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  }
+  res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
   }
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
 
-  const { messages = [] } = req.body || {};
-  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || process.env.API_KEY;
+  const user = await verifyFirebaseIdToken(req.headers?.authorization);
+  if (!user) {
+    return res.status(401).json({ error: "Faça login para usar este recurso." });
+  }
+  if (!checkRateLimit(`ai-chat:${user.uid}`, 20)) {
+    return res.status(429).json({ error: "Muitas solicitações. Aguarde um instante." });
+  }
+
+  const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+  const messages = rawMessages.slice(-20).map((m: any) => ({
+    role: m?.role === "assistant" ? "assistant" : "user",
+    content: String(m?.content || "").slice(0, 4000),
+  }));
+  const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
 
   if (apiKey && Array.isArray(messages) && messages.length > 0) {
     try {

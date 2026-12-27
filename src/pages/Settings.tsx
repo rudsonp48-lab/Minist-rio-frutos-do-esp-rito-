@@ -1,3 +1,5 @@
+import { showToast } from '../lib/toast';
+import { ADMIN_EMAIL } from '../lib/admin';
 import { motion, AnimatePresence } from 'motion/react';
 import { Settings as SettingsIcon, Bell, Shield, Eye, Database, Info, ChevronRight, Moon, Globe, Terminal, Cpu, Share2, Youtube, ShieldAlert, LayoutDashboard, ChevronLeft, LogOut, User, Lock, Heart, Paintbrush, Camera, Loader2, Users, Edit3, Sparkles, Download, Smartphone, CheckCircle2, Timer, AlertCircle, X, BellRing } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
@@ -12,7 +14,6 @@ import { Logo } from '../components/Logo';
 import EditProfileModal from '../components/EditProfileModal';
 import { playNotificationChime, requestBrowserNotificationPermission, triggerBrowserNotification, testLockScreenNotification, subscribeToPushService } from '../services/notificationService';
 
-const ADMIN_EMAIL = 'rudson.p48@gmail.com';
 
 export default function SettingsPage() {
   const user = auth.currentUser;
@@ -84,7 +85,7 @@ export default function SettingsPage() {
         }));
       } catch (err) {
         console.error("Failed to upload profile photo", err);
-        alert("Erro no upload da foto. Tente novamente.");
+        showToast("Erro no upload da foto. Tente novamente.");
       } finally {
         setIsUploadingPhoto(false);
       }
@@ -160,7 +161,7 @@ export default function SettingsPage() {
       setIsEditingLeadership(false);
     } catch (err) {
       console.error(err);
-      alert("Erro ao salvar o corpo eclesiástico.");
+      showToast("Erro ao salvar o corpo eclesiástico.");
     }
   };
 
@@ -179,7 +180,7 @@ export default function SettingsPage() {
       setIsEditingBankData(false);
     } catch (err) {
       console.error(err);
-      alert("Erro ao salvar dados bancários.");
+      showToast("Erro ao salvar dados bancários.");
     }
   };
 
@@ -205,17 +206,17 @@ export default function SettingsPage() {
       case 'privacy':
       case 'security':
       case 'storage':
-        alert(`Configuração de ${actionName} em desenvolvimento.`);
+        showToast(`Configuração de ${actionName} em desenvolvimento.`);
         break;
       case 'install_app':
         localStorage.removeItem('church_app_install_dismissed');
         window.location.reload();
         break;
       case 'about':
-        alert(`${churchName || 'Ministério Frutos do Espírito'} - Gestão e Comunhão.\nVersão 3.5.0`);
+        showToast(`${churchName || 'Ministério Frutos do Espírito'} - Gestão e Comunhão.\nVersão 2.0.0`);
         break;
       case 'support':
-        alert("Obrigado pelo seu apoio!");
+        showToast("Obrigado pelo seu apoio!");
         break;
       default:
         break;

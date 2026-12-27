@@ -363,16 +363,13 @@ export default function ActiveUsersWidget() {
 
                   <button
                     onClick={() => {
-                      const prayerSection = document.getElementById('intercession-mural-section');
-                      if (prayerSection) {
-                        prayerSection.scrollIntoView({ behavior: 'smooth' });
-                      }
                       setSelectedUser(null);
+                      navigate('/social?tab=chat&channel=intercession');
                     }}
                     className="w-full h-11 rounded-2xl bg-black/40 hover:bg-black/60 border border-white/10 text-white/80 hover:text-white text-xs font-semibold flex items-center justify-center gap-2"
                   >
                     <Flame className="w-4 h-4 text-amber-400" />
-                    Ver Clamores no Mural de Intercessão
+                    Sala de Clamor e Intercessão
                   </button>
                 </div>
               </div>

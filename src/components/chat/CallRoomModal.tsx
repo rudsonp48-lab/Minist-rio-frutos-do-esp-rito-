@@ -1,3 +1,5 @@
+import { showToast } from '../../lib/toast';
+import { ADMIN_EMAIL } from '../../lib/admin';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Phone, 
@@ -106,7 +108,7 @@ export default function CallRoomModal({
       uid: currentUser?.uid || 'me',
       name: currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Eu',
       photoURL: currentUser?.photoURL || '',
-      role: currentUser?.email === 'rudson.p48@gmail.com' ? 'Pastor / Administrador' : 'Membro',
+      role: currentUser?.email === ADMIN_EMAIL ? 'Pastor / Administrador' : 'Membro',
       isVideoEnabled: initialType === 'video',
       isAudioEnabled: true,
       joinedAt: Date.now()
@@ -365,7 +367,7 @@ export default function CallRoomModal({
   // Add a participant to the conference (up to 20 total)
   const handleAddParticipant = (userToAdd: ActiveUser) => {
     if (participants.length >= 20) {
-      alert('Limite de 20 pessoas na chamada atingido.');
+      showToast('Limite de 20 pessoas na chamada atingido.');
       return;
     }
 
@@ -682,7 +684,7 @@ export default function CallRoomModal({
                     </div>
 
                     {/* Host kick / remove action (except self) */}
-                    {!isMe && currentUser?.email === 'rudson.p48@gmail.com' && (
+                    {!isMe && currentUser?.email === ADMIN_EMAIL && (
                       <button
                         onClick={() => handleRemoveParticipant(p.uid)}
                         className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 hover:bg-rose-500/80 text-white/60 hover:text-white transition-colors opacity-0 hover:opacity-100 group-hover:opacity-100 z-30"

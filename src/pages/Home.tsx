@@ -1,3 +1,4 @@
+import { showToast } from '../lib/toast';
 import { motion, AnimatePresence, useScroll, useTransform } from 'motion/react';
 import { Play, Calendar, BookOpen, Radio, Search, User, Heart, Edit3, Edit, ChevronRight, ChevronLeft, Copy, CheckCircle2, QrCode, CreditCard, Bell, HandHeart, Mic, MessageSquareQuote, Star, Camera, Headphones, X, Navigation, MapPin, Sparkles, Download, Smartphone, GraduationCap, Volume2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -564,7 +565,7 @@ export default function Home() {
                   <button 
                     onClick={() => {
                       navigator.clipboard.writeText(`*${currentDevotional.title}*\n\n"${currentDevotional.verse}" - ${currentDevotional.reference}\n\n${currentDevotional.text}`);
-                      alert("Devocional copiado!");
+                      showToast("Devocional copiado!");
                     }}
                     title="Copiar devocional"
                     className="w-11 h-11 rounded-2xl flex items-center justify-center bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 transition-colors"
