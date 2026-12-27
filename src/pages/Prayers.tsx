@@ -272,7 +272,9 @@ export default function Prayers() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0E] text-white pb-24">
+    <div className={socialTab === 'chat'
+      ? 'h-[100dvh] flex flex-col overflow-hidden bg-[#0A0A0E] text-white'
+      : 'min-h-screen bg-[#0A0A0E] text-white pb-24'}>
       {/* 1. Instagram-Style Top Social Navigation Bar (Feed, Reels, Chat, Explorar) */}
       <InstagramSocialBar
         activeTab={socialTab}
@@ -290,7 +292,7 @@ export default function Prayers() {
         </div>
       ) : socialTab === 'chat' ? (
         /* Chat da Comunidade dentro da rede social */
-        <div className="max-w-7xl mx-auto px-0 sm:px-2 pt-0 sm:pt-2">
+        <div className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-0 sm:px-2 pt-0 sm:pt-2 pb-[96px] lg:pb-2">
           <React.Suspense fallback={<div className="py-16 text-center text-sm text-white/60">Carregando conversas...</div>}>
             <CommunityChat embedded />
           </React.Suspense>

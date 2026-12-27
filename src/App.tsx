@@ -260,7 +260,7 @@ function AppContent({ user, isAdmin }: { user: User | null, isAdmin: boolean }) 
       <TopNotificationBanner />
       <LockScreenNotificationBar />
       
-      <main className={`flex-1 w-full lg:ml-[280px] px-0 lg:px-4 py-0 lg:py-6 lg:mb-0 lg:max-w-[calc(100%-280px)] overflow-x-hidden pt-0 lg:pt-6 ${location.pathname.startsWith('/chat') ? 'pb-0' : 'pb-24'} lg:pb-6`}>
+      <main className={`flex-1 w-full lg:ml-[280px] px-0 lg:px-4 py-0 lg:py-6 lg:mb-0 lg:max-w-[calc(100%-280px)] overflow-x-hidden pt-0 lg:pt-6 ${(location.pathname.startsWith('/chat') || (location.pathname === '/social' && location.search.includes('tab=chat'))) ? 'pb-0' : 'pb-24'} lg:pb-6`}>
         <DailyDevotionalNotification user={user as User} />
         <Onboarding />
         <Suspense fallback={<RouteLoadingFallback />}>

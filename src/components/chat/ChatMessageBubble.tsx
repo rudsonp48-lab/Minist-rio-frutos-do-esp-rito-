@@ -28,6 +28,8 @@ interface ChatMessageBubbleProps {
   // WhatsApp-style read receipt for my direct messages:
   // 'sent' = one gray tick (not seen yet), 'read' = two colored ticks.
   receiptStatus?: 'sent' | 'read';
+  // Consecutive message from the same person: hide repeated name/avatar.
+  grouped?: boolean;
 }
 
 const SPIRITUAL_REACTION_EMOJIS = [
@@ -43,7 +45,8 @@ export default function ChatMessageBubble({
   message,
   onReply,
   isAdmin = false,
-  receiptStatus
+  receiptStatus,
+  grouped = false
 }: ChatMessageBubbleProps) {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
@@ -87,10 +90,10 @@ export default function ChatMessageBubble({
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`group relative flex gap-1.5 sm:gap-2.5 my-1.5 w-full max-w-full min-w-0 ${isMe ? 'flex-row-reverse pl-3 sm:pl-8' : 'flex-row pr-3 sm:pr-8'}`}
+      className={`group relative flex gap-1.5 sm:gap-2.5 ${grouped ? 'my-0.5' : 'mt-3 mb-1'} w-full max-w-full min-w-0 ${isMe ? 'flex-row-reverse pl-3 sm:pl-8' : 'flex-row pr-3 sm:pr-8'}`}
     >
       {/* Sender Avatar */}
-      <div className="shrink-0 flex flex-col items-center">
+      <div className={`shrink-0 flex flex-col items-center ${grouped ? 'invisible' : ''}`}>
         <div className={`w-7 h-7 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl p-[2px] shadow-md relative ${
           isAIPastor 
             ? 'bg-gradient-to-tr from-amber-400 to-indigo-500' 
@@ -122,6 +125,7 @@ export default function ChatMessageBubble({
       {/* Message Body & Actions Container */}
       <div className={`flex flex-col min-w-0 max-w-[85%] sm:max-w-[78%] md:max-w-[70%] ${isMe ? 'items-end' : 'items-start'}`}>
         {/* Sender metadata bar */}
+        {!grouped && (
         <div className={`flex items-center gap-1.5 mb-1 text-xs max-w-full flex-wrap ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
           <span className="font-bold text-white/90 truncate max-w-[110px] sm:max-w-[160px]">
             {isMe ? 'Você' : message.senderName}
@@ -141,6 +145,7 @@ export default function ChatMessageBubble({
             {formatTimestamp(message.createdAt, message.createdAtIso)}
           </span>
         </div>
+        )}
 
         {/* Message Bubble Card */}
         <div

@@ -1,17 +1,16 @@
-import { useState } from 'react';
-import { Search, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Search } from 'lucide-react';
 import { useTheme } from '../../lib/ThemeContext';
 import { useLocation } from 'react-router-dom';
 import NotificationCenter from '../NotificationCenter';
 
 export default function TopBar() {
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const { themeColor } = useTheme();
   const location = useLocation();
 
-  if (location.pathname.startsWith('/chat')) {
+  if (
+    location.pathname.startsWith('/chat') ||
+    (location.pathname === '/social' && location.search.includes('tab=chat'))
+  ) {
     return null;
   }
 
@@ -28,39 +27,6 @@ export default function TopBar() {
         <NotificationCenter />
 
 
-        <AnimatePresence>
-          {isSearchOpen ? (
-            <motion.div
-              initial={{ width: 44, opacity: 0 }}
-              animate={{ width: '100%', opacity: 1 }}
-              exit={{ width: 44, opacity: 0 }}
-              className="relative flex items-center bg-gray-100 dark:bg-[#1C1C1E] rounded-full px-4 h-11 border border-black/5 dark:border-white/10 shadow-sm"
-            >
-              <Search className="w-5 h-5 text-gray-500 mr-2 shrink-0" />
-              <input
-                autoFocus
-                type="text"
-                placeholder="Buscar mensagens, séries..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent border-none outline-none w-full text-black dark:text-white text-sm"
-              />
-              <button onClick={() => setIsSearchOpen(false)} className="ml-2">
-                <X className="w-5 h-5 text-gray-500" />
-              </button>
-            </motion.div>
-          ) : (
-            <motion.button
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsSearchOpen(true)}
-              className="w-11 h-11 flex items-center justify-center bg-white/70 dark:bg-[#1C1C1E]/80 backdrop-blur-md rounded-full shadow-[0_4px_16px_rgba(0,0,0,0.1)] border border-black/5 dark:border-white/10 active:scale-95 transition-transform"
-            >
-              <Search className="w-5 h-5 text-black dark:text-white" />
-            </motion.button>
-          )}
-        </AnimatePresence>
       </div>
     </div>
   );

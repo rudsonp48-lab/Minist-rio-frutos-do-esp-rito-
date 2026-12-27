@@ -361,7 +361,7 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
   const otherMembers = activeUsers.filter(u => u.uid !== currentUser?.uid);
 
   return (
-    <div className={`w-full max-w-7xl mx-auto px-0 sm:px-4 flex flex-col overflow-hidden min-w-0 ${embedded ? 'py-0 h-[calc(100dvh-178px)] min-h-[520px] lg:h-[calc(100vh-150px)]' : 'py-0 sm:py-4 h-[100dvh] lg:h-[calc(100vh-60px)]'}`}>
+    <div className={`w-full max-w-7xl mx-auto px-0 sm:px-4 flex flex-col overflow-hidden min-w-0 ${embedded ? 'py-0 h-full min-h-0' : 'py-0 sm:py-4 h-[100dvh] lg:h-[calc(100vh-60px)]'}`}>
       {/* Container Box */}
       <div className="flex-1 bg-[#0E0E12] border-0 sm:border sm:border-white/10 rounded-none sm:rounded-[32px] shadow-2xl overflow-hidden flex relative min-w-0 w-full">
         
@@ -999,10 +999,15 @@ export default function Chat({ embedded = false }: { embedded?: boolean }) {
                 );
                 receiptStatus = (readIdx >= msgIdx || seenByTime) ? 'read' : 'sent';
               }
+              const prevMsg = msgIdx > 0 ? messages[msgIdx - 1] : null;
+              const grouped = !!prevMsg && prevMsg.senderId === msg.senderId &&
+                !!prevMsg.createdAtIso && !!msg.createdAtIso &&
+                new Date(msg.createdAtIso).getTime() - new Date(prevMsg.createdAtIso).getTime() < 5 * 60 * 1000;
               return (
                 <ChatMessageBubble
                   key={msg.id}
                   message={msg}
+                  grouped={grouped}
                   onReply={(m) => setReplyingTo(m)}
                   isAdmin={currentUser?.email === ADMIN_EMAIL}
                   receiptStatus={receiptStatus}
