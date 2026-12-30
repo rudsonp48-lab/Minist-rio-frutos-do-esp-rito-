@@ -1,18 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { 
-  Play, 
-  Youtube, 
-  Users, 
-  Share2, 
-  Radio, 
-  Bell, 
-  Send, 
-  Heart, 
-  Sparkles, 
-  Flame, 
-  Hand, 
-  MessageSquare, 
-  ChevronLeft 
+import {
+  Play,
+  Share2,
+  Radio,
+  Send,
+  Heart,
+  MessageSquare,
+  ChevronLeft,
+  CalendarClock,
+  Loader2
 } from 'lucide-react';
 import { 
   doc, 
@@ -28,6 +24,7 @@ import { db, auth } from '../lib/firebase';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router-dom';
 import NotificationCenter from '../components/NotificationCenter';
+import { resolveLive, nextService, formatServiceDate } from '../lib/live';
 
 interface ChatMessage {
   id: string;
@@ -53,14 +50,14 @@ export default function LiveStream() {
   const [newMsg, setNewMsg] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [floatingReactions, setFloatingReactions] = useState<{ id: number; emoji: string; left: number }[]>([]);
-  const [viewerCount, setViewerCount] = useState(142);
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'app_config', 'main'), (docSnap) => {
-      if (docSnap.exists()) {
-        setConfig(docSnap.data());
-      }
+      setConfig(docSnap.exists() ? docSnap.data() : {});
+      setLoading(false);
+    }, (err) => {
+      console.error('Error loading live config:', err);
       setLoading(false);
     });
     return () => unsub();
@@ -119,8 +116,10 @@ export default function LiveStream() {
     }, 2000);
   };
 
-  const videoId = config.liveVideoId || 'u31qwQUeGuM';
-  const isLive = config.isLiveActive !== undefined ? config.isLiveActive : true;
+  // Only an explicit admin configuration counts as live. Without it the
+  // page shows an honest offline state instead of a placeholder video.
+  const { isLive, videoId, title: liveTitle } = resolveLive(config);
+  const upcoming = nextService();
 
   return (
     <div className="min-h-screen bg-transparent w-full text-white font-sans max-w-7xl mx-auto px-4 sm:px-6 pb-32">
@@ -134,12 +133,12 @@ export default function LiveStream() {
             <ChevronLeft className="w-5 h-5 text-white/70 group-hover:text-white transition-colors" />
           </Link>
           <div className="flex flex-col">
-            <div className="flex items-center gap-2 text-red-500 font-bold uppercase text-[10px] tracking-widest">
-              <Radio className="w-3.5 h-3.5 animate-pulse" />
-              <span>{isLive ? 'Ao Vivo Agora' : 'Transmissão'}</span>
+            <div className={`flex items-center gap-2 font-bold uppercase text-[10px] tracking-widest ${isLive ? 'text-red-500' : 'text-white/50'}`}>
+              <Radio className={`w-3.5 h-3.5 ${isLive ? 'animate-pulse' : ''}`} />
+              <span>{loading ? 'Cultos Ao Vivo' : isLive ? 'Ao Vivo Agora' : 'Fora do ar no momento'}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white font-serif">
-              Culto & Celebração
+              {isLive ? liveTitle : 'Cultos Ao Vivo'}
             </h1>
           </div>
         </div>
@@ -155,14 +154,48 @@ export default function LiveStream() {
           <div className={`w-full aspect-video rounded-[28px] overflow-hidden relative border bg-black shadow-2xl ${
             isLive ? 'border-red-500/30 shadow-[0_0_50px_rgba(239,68,68,0.15)]' : 'border-white/10'
           }`}>
-            <iframe 
-              src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=0`}
-              title="YouTube video player" 
-              frameBorder="0" 
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-              allowFullScreen
-              className="w-full h-full absolute inset-0 z-10"
-            />
+            {loading ? (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-white/60">
+                <Loader2 className="w-8 h-8 animate-spin" />
+                <span className="text-xs font-bold uppercase tracking-widest">Verificando transmissão…</span>
+              </div>
+            ) : isLive && videoId ? (
+              <iframe
+                src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&rel=0`}
+                title={liveTitle}
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                className="w-full h-full absolute inset-0 z-10"
+              />
+            ) : (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-6 py-8 bg-gradient-to-br from-purple-950/60 via-black to-black">
+                <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-4">
+                  <Radio className="w-7 h-7 text-white/60" />
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-white font-serif">Nenhum culto ao vivo agora</h2>
+                {upcoming && (
+                  <p className="mt-2 text-sm text-white/60 flex items-center gap-2">
+                    <CalendarClock className="w-4 h-4 shrink-0" />
+                    <span>Próximo culto: <strong className="text-white/90">{upcoming.label}</strong> — {formatServiceDate(upcoming.date)}</span>
+                  </p>
+                )}
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                  <Link
+                    to="/media"
+                    className="h-10 px-5 rounded-xl bg-[var(--theme-color)] hover:opacity-90 transition-opacity flex items-center gap-2 text-xs font-bold text-white active:scale-95"
+                  >
+                    <Play className="w-4 h-4" /> Ver cultos gravados
+                  </Link>
+                  <Link
+                    to="/prayers"
+                    className="h-10 px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center gap-2 text-xs font-bold text-white active:scale-95"
+                  >
+                    <Heart className="w-4 h-4" /> Pedir oração
+                  </Link>
+                </div>
+              </div>
+            )}
 
             {/* Floating Live Reactions Canvas Overlay */}
             <div className="absolute inset-0 pointer-events-none z-20 overflow-hidden">
@@ -187,19 +220,27 @@ export default function LiveStream() {
           {/* Player Metadata & Quick Reactions Bar */}
           <div className="bg-[#121216] border border-white/10 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="px-3 py-1 rounded-full bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                AO VIVO
-              </span>
-              <div className="flex items-center gap-1.5 text-xs text-white/60">
-                <Users className="w-3.5 h-3.5" />
-                <span>{viewerCount} conectados</span>
-              </div>
+              {isLive ? (
+                <span className="px-3 py-1 rounded-full bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                  AO VIVO
+                </span>
+              ) : (
+                <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/60 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-white/40" />
+                  Fora do ar
+                </span>
+              )}
+              {!loading && !isLive && upcoming && (
+                <span className="text-xs text-white/60">
+                  Próximo: {formatServiceDate(upcoming.date)}
+                </span>
+              )}
             </div>
 
             {/* Live Quick Reaction Buttons */}
             <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
-              {QUICK_REACTIONS.map((reac, idx) => (
+              {isLive && QUICK_REACTIONS.map((reac, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleSendReaction(reac.emoji)}
@@ -211,7 +252,7 @@ export default function LiveStream() {
               ))}
 
               <a 
-                href={`https://wa.me/?text=${encodeURIComponent(`Assista ao culto ao vivo conosco agora! 📺 ${window.location.origin}/live`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(isLive ? `Assista ao culto ao vivo conosco agora! 📺 ${window.location.origin}/live` : `Acompanhe os cultos do Ministério Frutos do Espírito pelo aplicativo! 📺 ${window.location.origin}/live`)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="h-9 px-3.5 rounded-xl bg-green-600 hover:bg-green-500 transition-colors flex items-center gap-1.5 text-xs font-bold text-white shadow-md active:scale-95"

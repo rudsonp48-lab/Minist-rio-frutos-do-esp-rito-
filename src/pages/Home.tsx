@@ -423,7 +423,7 @@ export default function Home() {
           <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5 sm:gap-3.5">
             {[
               { to: '/bible', icon: BookOpen, label: 'Bíblia', color: 'from-purple-600/30 to-indigo-600/30 border-purple-400/25 text-purple-300' },
-              { to: '/media?live=1', icon: Radio, label: 'Ao Vivo', color: 'from-rose-600/30 to-orange-600/30 border-rose-400/25 text-rose-300' },
+              { to: '/live', icon: Radio, label: 'Ao Vivo', color: 'from-rose-600/30 to-orange-600/30 border-rose-400/25 text-rose-300' },
               { to: '/social', icon: Camera, label: 'Social', color: 'from-rose-600/30 to-purple-600/30 border-rose-400/25 text-rose-300' },
               { to: '/give', icon: Heart, label: 'Ofertar', color: 'from-amber-500/30 to-yellow-600/30 border-amber-400/25 text-amber-300' },
               { to: '/cells', icon: User, label: 'Células', color: 'from-blue-600/30 to-cyan-600/30 border-blue-400/25 text-blue-300' },

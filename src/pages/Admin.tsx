@@ -15,6 +15,7 @@ import { handleFirestoreError, OperationType } from '../lib/errorHandlers';
 import { DEFAULT_BANNERS } from '../lib/data';
 import { DEFAULT_DRIVE_COURSES_URL } from '../services/courseService';
 import { Link } from 'react-router-dom';
+import { parseYouTubeVideoId } from '../lib/live';
 
 
 export default function Admin() {
@@ -278,6 +279,29 @@ export default function Admin() {
     }
   };
 
+  const handleSaveLive = async () => {
+    const videoId = parseYouTubeVideoId(config.liveVideoId || '');
+    if (config.isLiveActive && !videoId) {
+      showToast("Cole o link da live do YouTube antes de ativar a transmissão.", 'error');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await setDoc(doc(db, 'app_config', 'main'), {
+        isLiveActive: !!config.isLiveActive,
+        liveVideoId: videoId || '',
+        liveTitle: (config.liveTitle || '').trim(),
+      }, { merge: true });
+      setConfig((prev: any) => ({ ...prev, liveVideoId: videoId || '' }));
+      showToast(config.isLiveActive ? "Transmissão ao vivo ativada!" : "Transmissão encerrada. A página mostra 'fora do ar'.");
+    } catch (err: any) {
+      console.error(err);
+      showToast("Erro ao salvar a transmissão: " + (err.message || 'Verifique as permissões.'), 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const deleteItem = async (id: string) => {
     if (!confirm("Remover permanentemente?")) return;
     try {
@@ -471,6 +495,54 @@ export default function Admin() {
                   <div className="space-y-2">
                      <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest px-2">Chave Pix Arrecadação</label>
                      <input value={config.pixKey} onChange={e => setConfig({...config, pixKey: e.target.value})} placeholder="Email, CPF, CNPJ..." className="w-full bg-black/40 border border-white/10 rounded-2xl py-4 px-6 text-sm outline-none focus:border-[var(--theme-color)] transition-colors text-white" />
+                  </div>
+                </div>
+
+                <div className="space-y-4 relative z-10 pt-4 border-t border-white/10">
+                  <div className="flex items-center justify-between gap-4 flex-wrap">
+                    <span className="text-xs font-bold text-[var(--theme-color)] uppercase tracking-[0.2em] flex items-center gap-2">
+                      <Radio className="w-4 h-4" /> Culto Ao Vivo
+                    </span>
+                    <span className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${config.isLiveActive ? 'bg-red-500/20 border-red-500/30 text-red-400' : 'bg-white/5 border-white/10 text-white/60'}`}>
+                      {config.isLiveActive ? '● Ao vivo no app' : 'Fora do ar no app'}
+                    </span>
+                  </div>
+                  <p className="text-sm text-white/60 leading-relaxed">
+                    Quando o culto começar no YouTube, cole o link da live aqui, ative a transmissão e salve.
+                    Ao terminar, desative e salve de novo — a página do aplicativo volta a mostrar o próximo culto, sem vídeo de exemplo.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest px-2">Link da live do YouTube</label>
+                      <input value={config.liveVideoId || ''} onChange={e => setConfig({...config, liveVideoId: e.target.value})} placeholder="https://www.youtube.com/live/..." className="w-full bg-black/40 border border-white/10 rounded-2xl py-4 px-6 text-sm outline-none focus:border-[var(--theme-color)] transition-colors text-white" />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest px-2">Título da transmissão (opcional)</label>
+                      <input value={config.liveTitle || ''} onChange={e => setConfig({...config, liveTitle: e.target.value})} placeholder="Ex: Culto de Celebração" className="w-full bg-black/40 border border-white/10 rounded-2xl py-4 px-6 text-sm outline-none focus:border-[var(--theme-color)] transition-colors text-white" />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setConfig({...config, isLiveActive: !config.isLiveActive})}
+                      className={`h-12 px-6 rounded-2xl font-bold uppercase tracking-widest text-[11px] flex items-center gap-3 border transition-all active:scale-95 ${config.isLiveActive ? 'bg-red-500/20 border-red-500/40 text-red-300' : 'bg-black/40 border-white/10 text-white/70 hover:bg-white/5'}`}
+                    >
+                      <span className={`w-9 h-5 rounded-full relative transition-colors ${config.isLiveActive ? 'bg-red-500' : 'bg-white/15'}`}>
+                        <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${config.isLiveActive ? 'left-[18px]' : 'left-0.5'}`} />
+                      </span>
+                      {config.isLiveActive ? 'Transmissão ativada' : 'Ativar transmissão'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveLive}
+                      disabled={isSaving}
+                      className="h-12 px-8 bg-[var(--theme-color)] text-white shadow-[0_0_20px_var(--theme-color)]/40 rounded-2xl font-bold uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 transition-transform active:scale-95 disabled:opacity-50"
+                    >
+                      {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4"/> Salvar transmissão</>}
+                    </button>
+                    <Link to="/live" className="h-12 px-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 font-bold uppercase tracking-widest text-[11px] flex items-center gap-2 text-white/80 transition-colors">
+                      <ExternalLink className="w-4 h-4" /> Abrir página ao vivo
+                    </Link>
                   </div>
                 </div>
 
