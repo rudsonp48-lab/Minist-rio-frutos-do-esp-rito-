@@ -12,6 +12,8 @@ import { getDailyDevotional } from '../lib/devotionalsData';
 import { DEFAULT_BANNERS, TESTIMONIALS, PODCASTS, GALLERY_IMAGES } from '../lib/data';
 import { YouTubeVideo } from '../services/youtube';
 import { devotionalAudio } from '../lib/devotionalAudioEngine';
+import { useLiveStatus } from '../lib/useLiveStatus';
+import { formatServiceDate } from '../lib/live';
 
 function getYouTubeId(url: string) {
   if (!url) return null;
@@ -36,6 +38,7 @@ export default function Home() {
   const [isHomeBannerDismissed, setIsHomeBannerDismissed] = useState(false);
   const [devotionalAudioState, setDevotionalAudioState] = useState<'idle' | 'preparing' | 'playing'>('idle');
   const { themeColor, churchName, logoUrl } = useTheme();
+  const autoLiveStatus = useLiveStatus(120_000);
   const { scrollY } = useScroll();
   const y1 = useTransform(scrollY, [0, 500], [0, 150]);
 
@@ -138,6 +141,36 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-transparent text-white font-sans w-full overflow-x-hidden pb-32">
       
+      {/* Automatic live banner: appears by itself when the church goes
+          live on YouTube (or a scheduled live is about to start). */}
+      {(autoLiveStatus.status === 'live' || autoLiveStatus.status === 'upcoming') && autoLiveStatus.videoId && (
+        <Link
+          to="/live"
+          className={`block w-full px-6 py-4 text-white ${autoLiveStatus.status === 'live' ? 'bg-gradient-to-r from-red-700 via-red-600 to-rose-600' : 'bg-gradient-to-r from-amber-600 via-amber-500 to-orange-500'}`}
+        >
+          <div className="max-w-7xl mx-auto flex items-center gap-4">
+            <span className="relative flex w-3 h-3 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-60" />
+              <span className="relative inline-flex rounded-full w-3 h-3 bg-white" />
+            </span>
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em]">
+                {autoLiveStatus.status === 'live' ? 'Ao vivo agora' : 'O culto vai começar em breve'}
+              </p>
+              <p className="text-sm sm:text-base font-bold truncate">
+                {autoLiveStatus.title || 'Culto Ao Vivo'}
+                {autoLiveStatus.status === 'upcoming' && autoLiveStatus.scheduledStartTime
+                  ? ` — ${formatServiceDate(new Date(autoLiveStatus.scheduledStartTime))}`
+                  : ''}
+              </p>
+            </div>
+            <span className="shrink-0 h-10 px-5 rounded-xl bg-white text-black text-xs font-bold flex items-center gap-2">
+              <Play className="w-4 h-4 fill-current" /> Assistir
+            </span>
+          </div>
+        </Link>
+      )}
+
       {/* Hero Section (iOS 26 Style) */}
       <div className="relative w-full min-h-[75vh] h-[85vh] lg:h-[92vh] flex items-end justify-start overflow-hidden lg:rounded-b-[40px] ios-shadow bg-black">
         <AnimatePresence mode="wait">

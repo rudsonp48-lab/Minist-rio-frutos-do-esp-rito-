@@ -25,6 +25,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router-dom';
 import NotificationCenter from '../components/NotificationCenter';
 import { resolveLive, nextService, formatServiceDate } from '../lib/live';
+import { useLiveStatus } from '../lib/useLiveStatus';
 
 interface ChatMessage {
   id: string;
@@ -116,9 +117,18 @@ export default function LiveStream() {
     }, 2000);
   };
 
-  // Only an explicit admin configuration counts as live. Without it the
-  // page shows an honest offline state instead of a placeholder video.
-  const { isLive, videoId, title: liveTitle } = resolveLive(config);
+  // Automatic detection from the church YouTube channel: when the live
+  // starts there, it appears here by itself. The manual Admin setting is
+  // only an override/fallback.
+  const autoStatus = useLiveStatus();
+  const manual = resolveLive(config);
+  const autoLive = autoStatus.status === 'live' && !!autoStatus.videoId;
+  const isLive = manual.isLive || autoLive;
+  const videoId = manual.isLive ? manual.videoId : autoLive ? autoStatus.videoId : null;
+  const liveTitle = manual.isLive ? manual.title : autoStatus.title || manual.title;
+  const upcomingLive = !isLive && autoStatus.status === 'upcoming' && autoStatus.videoId
+    ? autoStatus
+    : null;
   const upcoming = nextService();
 
   return (
@@ -135,10 +145,10 @@ export default function LiveStream() {
           <div className="flex flex-col">
             <div className={`flex items-center gap-2 font-bold uppercase text-[10px] tracking-widest ${isLive ? 'text-red-500' : 'text-white/50'}`}>
               <Radio className={`w-3.5 h-3.5 ${isLive ? 'animate-pulse' : ''}`} />
-              <span>{loading ? 'Cultos Ao Vivo' : isLive ? 'Ao Vivo Agora' : 'Fora do ar no momento'}</span>
+              <span>{loading ? 'Cultos Ao Vivo' : isLive ? 'Ao Vivo Agora' : upcomingLive ? 'Começa em breve' : 'Fora do ar no momento'}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white font-serif">
-              {isLive ? liveTitle : 'Cultos Ao Vivo'}
+              {isLive ? liveTitle : upcomingLive?.title || 'Cultos Ao Vivo'}
             </h1>
           </div>
         </div>
@@ -168,6 +178,24 @@ export default function LiveStream() {
                 allowFullScreen
                 className="w-full h-full absolute inset-0 z-10"
               />
+            ) : upcomingLive ? (
+              <div className="absolute inset-0 z-10">
+                {upcomingLive.thumbnail && (
+                  <img src={upcomingLive.thumbnail} alt={upcomingLive.title || 'Próximo culto'} className="absolute inset-0 w-full h-full object-cover opacity-50" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent flex flex-col items-center justify-end text-center px-6 pb-8">
+                  <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold uppercase tracking-wider flex items-center gap-2 mb-3">
+                    <CalendarClock className="w-3.5 h-3.5" /> Começa em breve
+                  </span>
+                  <h2 className="text-lg sm:text-2xl font-bold text-white font-serif">{upcomingLive.title || 'Culto Ao Vivo'}</h2>
+                  {upcomingLive.scheduledStartTime && (
+                    <p className="mt-1 text-sm text-white/70">
+                      {formatServiceDate(new Date(upcomingLive.scheduledStartTime))}
+                    </p>
+                  )}
+                  <p className="mt-2 text-xs text-white/50">A transmissão entra aqui automaticamente quando começar.</p>
+                </div>
+              </div>
             ) : (
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-6 py-8 bg-gradient-to-br from-purple-950/60 via-black to-black">
                 <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-4">
@@ -225,13 +253,18 @@ export default function LiveStream() {
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
                   AO VIVO
                 </span>
+              ) : upcomingLive ? (
+                <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                  Começa em breve
+                </span>
               ) : (
                 <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/60 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-white/40" />
                   Fora do ar
                 </span>
               )}
-              {!loading && !isLive && upcoming && (
+              {!loading && !isLive && !upcomingLive && upcoming && (
                 <span className="text-xs text-white/60">
                   Próximo: {formatServiceDate(upcoming.date)}
                 </span>

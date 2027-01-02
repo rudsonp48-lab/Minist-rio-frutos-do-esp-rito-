@@ -259,20 +259,54 @@ export const MOCK_VIDEOS: YouTubeVideo[] = [
   }
 ];
 
-export async function checkChannelLive(channelId: string = CHANNEL_ID || ''): Promise<YouTubeVideo[] | null> {
+export interface ChannelLiveStatus {
+  status: 'live' | 'upcoming' | 'offline';
+  videoId: string | null;
+  title: string | null;
+  thumbnail: string | null;
+  scheduledStartTime: string | null;
+  checkedAt: string;
+}
+
+export const OFFLINE_LIVE_STATUS: ChannelLiveStatus = {
+  status: 'offline',
+  videoId: null,
+  title: null,
+  thumbnail: null,
+  scheduledStartTime: null,
+  checkedAt: new Date(0).toISOString(),
+};
+
+/**
+ * Automatic detection: asks the server whether the church channel is live
+ * (or has a scheduled live) right now. Never invents a live.
+ */
+export async function fetchLiveStatus(): Promise<ChannelLiveStatus> {
   try {
-    const response = await fetch(`/api/youtube-live?channelId=${encodeURIComponent(channelId)}`, { headers: await authHeaders() });
+    const response = await fetch('/api/youtube-live', { headers: await authHeaders() });
     if (response.ok) {
       const data = await response.json();
-      if (Array.isArray(data) && data.length > 0) {
-        return data;
+      if (data && (data.status === 'live' || data.status === 'upcoming' || data.status === 'offline')) {
+        return data as ChannelLiveStatus;
       }
     }
   } catch (error) {
-    console.error('Error checking live status via api:', error);
+    console.debug('Live status check failed:', error instanceof Error ? error.message : error);
   }
-  // Client-side fallback for static/Vercel hosting
-  return MOCK_VIDEOS.filter(v => v.type === 'live');
+  return OFFLINE_LIVE_STATUS;
+}
+
+export async function checkChannelLive(): Promise<YouTubeVideo[]> {
+  const status = await fetchLiveStatus();
+  if (status.status !== 'live' || !status.videoId) return [];
+  return [{
+    id: status.videoId,
+    title: status.title || 'Culto Ao Vivo',
+    thumbnail: status.thumbnail || `https://i.ytimg.com/vi/${status.videoId}/hqdefault.jpg`,
+    publishedAt: status.checkedAt,
+    type: 'live',
+    author: 'Ministério Frutos do Espírito',
+  }];
 }
 
 export async function fetchChannelStreams(channelId: string = CHANNEL_ID || ''): Promise<YouTubeVideo[]> {
@@ -288,8 +322,8 @@ export async function fetchChannelStreams(channelId: string = CHANNEL_ID || ''):
     // Graceful fallback when running in sandboxed container or during server cold-start
     console.debug('Using fallback channel streams:', error instanceof Error ? error.message : error);
   }
-  // Fallback
-  return MOCK_VIDEOS.filter(v => v.type === 'live');
+  // Honest empty state when the channel streams cannot be loaded.
+  return [];
 }
 
 export async function fetchVideosFromPlaylist(playlistId: string): Promise<YouTubeVideo[]> {

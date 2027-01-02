@@ -508,8 +508,10 @@ export default function Admin() {
                     </span>
                   </div>
                   <p className="text-sm text-white/60 leading-relaxed">
-                    Quando o culto começar no YouTube, cole o link da live aqui, ative a transmissão e salve.
-                    Ao terminar, desative e salve de novo — a página do aplicativo volta a mostrar o próximo culto, sem vídeo de exemplo.
+                    <strong className="text-white/90">Automático:</strong> quando a live começar no canal do YouTube da igreja
+                    (@ministeriofrutodoespirito9132), ela aparece sozinha no aplicativo e os usuários são avisados —
+                    você não precisa fazer nada aqui. Use os campos abaixo só como reserva, se um dia a live for em outro canal:
+                    cole o link, ative e salve; ao terminar, desative e salve de novo.
                   </p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">

@@ -280,40 +280,168 @@ async function scrapeYouTubeSearch(query: string): Promise<any[]> {
   }
 }
 
-// Scrape channel live status (resolves when there is active live redirection)
-async function scrapeYouTubeChannelLive(channelId: string): Promise<any[] | null> {
+// --- Automatic live detection for the church channel ---------------------
+// The app must reflect reality: a live only counts when YouTube itself says
+// the channel is live (or has a scheduled upcoming live). No curated or
+// placeholder "live" is ever returned from here.
+export interface ChannelLiveStatus {
+  status: "live" | "upcoming" | "offline";
+  videoId: string | null;
+  title: string | null;
+  thumbnail: string | null;
+  scheduledStartTime: string | null;
+  checkedAt: string;
+}
+
+const OFFLINE_STATUS = (): ChannelLiveStatus => ({
+  status: "offline",
+  videoId: null,
+  title: null,
+  thumbnail: null,
+  scheduledStartTime: null,
+  checkedAt: new Date().toISOString(),
+});
+
+function channelBaseUrl(channel: string): string {
+  const c = channel.trim();
+  if (c.startsWith("@")) return `https://www.youtube.com/${c}`;
+  if (c.startsWith("UC")) return `https://www.youtube.com/channel/${c}`;
+  return `https://www.youtube.com/@${c}`;
+}
+
+const YT_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+  "Cookie": "CONSENT=YES+cb; SOCS=CAI",
+};
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+}
+
+// Parse a watch page: is this video live now, scheduled, or neither?
+function parseWatchPageLive(html: string, videoId: string): ChannelLiveStatus {
+  const ogTitle = html.match(/<meta property="og:title" content="([^"]*)"/)?.[1];
+  const titleTag = html.match(/<title>(.*?)<\/title>/)?.[1]?.replace(/ - YouTube$/, "");
+  const title = decodeHtmlEntities(ogTitle || titleTag || "Culto Ao Vivo");
+  const scheduled = html.match(/"scheduledStartTime":"([^"]+)"/)?.[1] || null;
+  const isLiveNow = /"isLiveNow":true/.test(html) || /"isLive":true/.test(html);
+  const isUpcoming = /"isUpcoming":true/.test(html) || Boolean(scheduled && Date.parse(scheduled) > Date.now());
+  const base = {
+    videoId,
+    title,
+    thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    scheduledStartTime: scheduled,
+    checkedAt: new Date().toISOString(),
+  };
+  if (isLiveNow) return { ...base, status: "live" };
+  if (isUpcoming) return { ...base, status: "upcoming" };
+  return OFFLINE_STATUS();
+}
+
+async function detectChannelLiveViaScrape(channel: string): Promise<ChannelLiveStatus | null> {
+  // /live redirects to the current live (or the next scheduled one).
+  const response = await fetchWithTimeout(`${channelBaseUrl(channel)}/live`, {
+    redirect: "follow",
+    headers: YT_HEADERS,
+  });
+  if (!response.ok) return null;
+  const finalUrl = response.url || "";
+  const videoId = finalUrl.includes("watch?v=")
+    ? new URL(finalUrl).searchParams.get("v")
+    : null;
+  if (videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+    const html = await response.text();
+    return parseWatchPageLive(html, videoId);
+  }
+  // No redirect to a watch page: nothing live or scheduled right now.
+  // Double-check the streams tab for a scheduled premiere the /live
+  // redirect sometimes misses.
   try {
-    const url = `https://www.youtube.com/channel/${channelId}/live`;
-    const response = await fetchWithTimeout(url, {
-      redirect: "follow",
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-      }
-    });
-    
-    const finalUrl = response.url;
-    if (finalUrl.includes("watch?v=")) {
-      const videoId = new URL(finalUrl).searchParams.get("v");
-      if (videoId) {
-        const html = await response.text();
-        const titleMatch = html.match(/<title>(.*?)<\/title>/);
-        const title = titleMatch ? titleMatch[1].replace(" - YouTube", "") : "Culto Ao Vivo";
-        
-        return [{
-          id: videoId,
-          title: title,
-          thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-          publishedAt: new Date().toISOString(),
-          type: "live",
-          author: "Ecclesia Live"
-        }];
+    const streamsRes = await fetchWithTimeout(`${channelBaseUrl(channel)}/streams`, { headers: YT_HEADERS });
+    if (streamsRes.ok) {
+      const html = await streamsRes.text();
+      const upcoming = html.match(/"videoId":"([A-Za-z0-9_-]{11})"[\s\S]{0,4000}?"upcomingEventData":\{"startTime":"(\d+)"/);
+      if (upcoming) {
+        const startMs = Number(upcoming[2]) * 1000;
+        if (startMs > Date.now() - 30 * 60 * 1000) {
+          return {
+            status: "upcoming",
+            videoId: upcoming[1],
+            title: "Culto Ao Vivo",
+            thumbnail: `https://i.ytimg.com/vi/${upcoming[1]}/hqdefault.jpg`,
+            scheduledStartTime: new Date(startMs).toISOString(),
+            checkedAt: new Date().toISOString(),
+          };
+        }
       }
     }
-    return [];
-  } catch (error) {
-    console.log("[YouTube Scraper] Live query resolved through offline live handler.");
-    return null;
+  } catch { /* streams check is best-effort */ }
+  return OFFLINE_STATUS();
+}
+
+let resolvedChannelUcId: string | null = null;
+async function detectChannelLiveViaApi(channel: string): Promise<ChannelLiveStatus | null> {
+  if (!API_KEY) return null;
+  let ucId = channel.startsWith("UC") ? channel : resolvedChannelUcId;
+  if (!ucId) {
+    const handle = channel.startsWith("@") ? channel : `@${channel}`;
+    const res = await fetchWithTimeout(
+      `https://www.googleapis.com/youtube/v3/channels?part=id&forHandle=${encodeURIComponent(handle)}&key=${API_KEY}`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    ucId = data.items?.[0]?.id || null;
+    if (ucId) resolvedChannelUcId = ucId;
   }
+  if (!ucId) return null;
+  for (const eventType of ["live", "upcoming"] as const) {
+    const res = await fetchWithTimeout(
+      `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${ucId}&type=video&eventType=${eventType}&maxResults=1&key=${API_KEY}`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const item = data.items?.[0];
+    if (item?.id?.videoId) {
+      return {
+        status: eventType,
+        videoId: item.id.videoId,
+        title: item.snippet?.title || "Culto Ao Vivo",
+        thumbnail: item.snippet?.thumbnails?.high?.url || `https://i.ytimg.com/vi/${item.id.videoId}/hqdefault.jpg`,
+        scheduledStartTime: null,
+        checkedAt: new Date().toISOString(),
+      };
+    }
+  }
+  return OFFLINE_STATUS();
+}
+
+// Short server-side cache so many members polling at once cause one check.
+let liveStatusCache: { at: number; value: ChannelLiveStatus } | null = null;
+const LIVE_CACHE_MS = 45_000;
+
+async function getChannelLiveStatus(force = false): Promise<ChannelLiveStatus> {
+  if (!force && liveStatusCache && Date.now() - liveStatusCache.at < LIVE_CACHE_MS) {
+    return liveStatusCache.value;
+  }
+  let status: ChannelLiveStatus | null = null;
+  try {
+    status = await detectChannelLiveViaScrape(CHANNEL_ID);
+  } catch (err) {
+    console.warn("[Live] Scrape detection failed:", err instanceof Error ? err.message : err);
+  }
+  if (!status) {
+    try {
+      status = await detectChannelLiveViaApi(CHANNEL_ID);
+    } catch (err) {
+      console.warn("[Live] API detection failed:", err instanceof Error ? err.message : err);
+    }
+  }
+  const value = status || OFFLINE_STATUS();
+  liveStatusCache = { at: Date.now(), value };
+  return value;
 }
 
 // Scrape channel's completed and active live streams
@@ -684,52 +812,17 @@ app.get("/api/youtube-search", requireAuth("/api/youtube-search", 30), async (re
 });
 
 
-// Channel Live status check API
-app.get("/api/youtube-live", requireAuth("/api/youtube-live", 30), async (req: any, res) => {
-  const cId = (req.query.channelId as string) || CHANNEL_ID;
-  if (!cId) {
-    return res.json(FALLBACK_VIDEOS.filter(v => v.type === "live"));
-  }
-
-  if (API_KEY) {
-    try {
-      const response = await fetchWithTimeout(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${cId}&type=video&eventType=live&key=${API_KEY}`
-      );
-      if (response.ok) {
-        const data = await response.json();
-        if (data.items && data.items.length > 0) {
-          const liveVideos = data.items.map((item: any) => ({
-            id: item.id.videoId,
-            title: item.snippet.title,
-            thumbnail: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.default?.url,
-            publishedAt: item.snippet.publishedAt,
-            type: "live",
-            author: item.snippet.channelTitle || "Live"
-          }));
-          return res.json(liveVideos);
-        }
-      }
-    } catch (apiError) {
-      console.log("[YouTube API] Live API fell back to alternative scrapers.");
-    }
-  }
-
-  const scrapedLive = await scrapeYouTubeChannelLive(cId);
-  if (scrapedLive && scrapedLive.length > 0) {
-    return res.json(scrapedLive);
-  }
-
-  // Resilient Curated Fallback
-  console.log("[YouTube API] Live check completed successfully. Returning curated active live feeds.");
-  res.json(FALLBACK_VIDEOS.filter(v => v.type === "live"));
+// Channel live status: honest automatic detection (live / upcoming / offline).
+app.get("/api/youtube-live", requireAuth("/api/youtube-live", 60), async (req: any, res) => {
+  const status = await getChannelLiveStatus();
+  res.json(status);
 });
 
 // Channel Streams API (active + completed lives)
 app.get("/api/youtube-channel-streams", requireAuth("/api/youtube-channel-streams", 30), async (req: any, res) => {
   const cId = (req.query.channelId as string) || CHANNEL_ID;
   if (!cId) {
-    return res.json(FALLBACK_VIDEOS.filter(v => v.type === "live"));
+    return res.json([]);
   }
 
   try {
@@ -741,8 +834,8 @@ app.get("/api/youtube-channel-streams", requireAuth("/api/youtube-channel-stream
     console.error("Error in /api/youtube-channel-streams:", error);
   }
 
-  // Fallback to MOCK lives if nothing is found
-  res.json(FALLBACK_VIDEOS.filter(v => v.type === "live"));
+  // Honest empty state: no invented "live" videos.
+  res.json([]);
 });
 
 // Playlist API
@@ -1320,6 +1413,102 @@ app.post("/api/notifications/send-push", requireAuth("/api/notifications/send-pu
     console.error("[WebPush] Execute error:", err);
     return res.status(500).json({ error: err?.message || "Failed to dispatch push" });
   }
+});
+
+// ==========================================
+// Automatic live alert: first member whose app detects the live (or an
+// upcoming live starting within 30 min) triggers one broadcast push to
+// everyone. The server re-verifies the live on YouTube itself and dedupes
+// through a deterministic Firestore document, so the alert fires once per
+// live even if many members open the app at the same time.
+// ==========================================
+const FIRESTORE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "gen-lang-client-0488550454";
+const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID || "ai-studio-137313a7-660a-4de4-8b53-79b7c23b5967";
+
+async function claimLiveAlert(docId: string, authorization: string, fields: Record<string, any>): Promise<boolean> {
+  const url = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/${FIRESTORE_DATABASE_ID}/documents/notifications?documentId=${encodeURIComponent(docId)}`;
+  const res = await fetchWithTimeout(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: authorization },
+    body: JSON.stringify({ fields }),
+  });
+  if (res.status === 409) return false; // already claimed by someone else
+  if (!res.ok) {
+    console.warn("[Live] Alert dedupe claim failed:", res.status);
+    return false;
+  }
+  return true;
+}
+
+app.post("/api/live/notify", requireAuth("/api/live/notify", 10), async (req: any, res) => {
+  const status = await getChannelLiveStatus();
+  if (status.status === "offline" || !status.videoId) {
+    return res.json({ notified: false, reason: "offline", status });
+  }
+  if (status.status === "upcoming") {
+    const startMs = status.scheduledStartTime ? Date.parse(status.scheduledStartTime) : NaN;
+    const minutesUntil = Number.isFinite(startMs) ? (startMs - Date.now()) / 60000 : Infinity;
+    if (minutesUntil > 30) {
+      return res.json({ notified: false, reason: "upcoming_too_early", status });
+    }
+  }
+  if (!pushEnabled) {
+    return res.json({ notified: false, reason: "push_not_configured", status });
+  }
+
+  const kind = status.status; // "live" | "upcoming"
+  const docId = `live_alert_${status.videoId}_${kind}`;
+  const claimed = await claimLiveAlert(docId, req.headers.authorization, {
+    recipientUid: { stringValue: "all" },
+    type: { stringValue: "live_alert" },
+    videoId: { stringValue: status.videoId },
+    kind: { stringValue: kind },
+    title: { stringValue: status.title || "Culto Ao Vivo" },
+    createdByUid: { stringValue: req.authUser.uid },
+    createdAt: { timestampValue: new Date().toISOString() },
+  });
+  if (!claimed) {
+    return res.json({ notified: false, reason: "already_notified", status });
+  }
+
+  const isLiveNow = kind === "live";
+  const payload = JSON.stringify({
+    title: isLiveNow ? "🔴 Culto ao vivo agora!" : "⏰ O culto vai começar em breve!",
+    body: status.title || "Ministério Frutos do Espírito",
+    icon: "/church_logo.png",
+    image: status.thumbnail || undefined,
+    badge: "/church_logo_transparent.png",
+    url: "/live",
+    type: "live_alert",
+    tag: `live_${status.videoId}`,
+    timestamp: Date.now(),
+  });
+
+  const targetMap = new Map<string, any>();
+  const provided = Array.isArray(req.body?.subscriptions) ? req.body.subscriptions : [];
+  for (const sub of provided) {
+    if (sub && typeof sub.endpoint === "string" && sub.keys) targetMap.set(sub.endpoint, sub);
+  }
+  for (const rec of subscriptionsMap.values()) {
+    targetMap.set(rec.endpoint, rec.subscription);
+  }
+
+  let sent = 0;
+  let failed = 0;
+  await Promise.all(Array.from(targetMap.values()).map(async (subscription) => {
+    try {
+      await webpush.sendNotification(subscription, payload, { TTL: 3600, urgency: "high" });
+      sent++;
+    } catch (err: any) {
+      failed++;
+      if (err?.statusCode === 404 || err?.statusCode === 410) {
+        subscriptionsMap.delete(subscription.endpoint);
+      }
+    }
+  }));
+  if (failed > 0) savePushSubscriptions();
+
+  return res.json({ notified: true, kind, sent, failed, totalTargets: targetMap.size, status });
 });
 
 export default app;

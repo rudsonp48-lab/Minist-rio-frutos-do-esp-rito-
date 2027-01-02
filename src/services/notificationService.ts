@@ -193,7 +193,7 @@ export async function subscribeToPushService(userId?: string): Promise<boolean> 
  * Resolves target device Web Push subscriptions from Firestore so Vercel serverless
  * functions can deliver notifications even across cold starts & multiple devices.
  */
-async function resolveTargetSubscriptionsFromFirestore(recipientUid: string, senderUid?: string): Promise<any[]> {
+export async function resolveTargetSubscriptionsFromFirestore(recipientUid: string, senderUid?: string): Promise<any[]> {
   const collected: any[] = [];
   const seenEndpoints = new Set<string>();
 
